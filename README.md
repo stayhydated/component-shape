@@ -8,9 +8,8 @@ component-shape provides Rust contracts for library authors to describe UI
 components once and share their metadata with frameworks, code generators, and
 Model Context Protocol (MCP) integrations.
 
-Requires Rust 1.99 or newer across the published crates. The GPUI integration
-uses GPUI Kit 0.9.0; MCP transport uses RMCP 3.8.
-The 0.4 GPUI crates use GPUI Kit 0.9; the 0.3 GPUI crates use GPUI Kit 0.8.
+Requires Rust 1.100 or newer across the published crates. The GPUI integration
+uses GPUI Kit 0.12.0. MCP transport uses RMCP 3.12.
 
 ## Crates
 

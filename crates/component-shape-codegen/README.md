@@ -9,7 +9,7 @@ when generating shape metadata, normalizing paths, or substituting inferred Rust
 types. Application code normally uses [`component-shape-gpui`][gpui] or
 [`component-shape-mcp`][mcp].
 
-Requires Rust 1.99 or newer. Its syntax helpers use Syn 3.
+Requires Rust 1.100 or newer. Its syntax helpers use Syn 3.
 
 ## Example
 

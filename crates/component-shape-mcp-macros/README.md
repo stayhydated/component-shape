@@ -9,7 +9,7 @@ derives for the [component-shape project][project]. Applications should use
 the schemas, strict decoders, and runtime traits used by generated code. Depend
 on this crate directly only when forwarding those derives through another facade.
 
-Requires Rust 1.99 or newer.
+Requires Rust 1.100 or newer.
 
 The derives follow Serde's deserialization names, aliases, skips, and defaults;
 `#[serde(flatten)]` is rejected. Use explicit nested fields or a custom schema and
