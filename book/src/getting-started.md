@@ -20,7 +20,7 @@ Implement `ComponentShapeMetadata` on a shape type. Add
 ```toml
 [dependencies]
 component-shape-gpui = "0.6"
-gpui-kit = "0.9.0"
+gpui-kit = "0.12.0"
 ```
 
 The GPUI crate re-exports the shared framework-neutral traits and uses the
