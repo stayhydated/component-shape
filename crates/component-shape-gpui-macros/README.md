@@ -9,7 +9,7 @@ use the re-exports from [`component-shape-gpui`][gpui], which also supplies the
 runtime traits required by generated code. A direct dependency is useful only
 when building a facade that forwards these macros and the GPUI contracts.
 
-Requires Rust 1.99 or newer.
+Requires Rust 1.100 or newer.
 
 The [macro API reference][api] describes declaration syntax.
 

@@ -10,7 +10,7 @@ that do not need a UI or protocol runtime. GPUI consumers can use the same
 metadata through [`component-shape-gpui`][gpui]; typed schemas and decoding belong
 in [`component-shape-mcp`][mcp].
 
-Requires Rust 1.99 or newer.
+Requires Rust 1.100 or newer.
 
 ## Example
 

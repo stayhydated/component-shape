@@ -10,7 +10,7 @@ this crate re-exports shared `McpInput` metadata from the
 [component-shape project][project].
 Applications choose Koruma domain rules and own authorization and handler policy.
 
-Requires Rust 1.99 or newer. The transport uses RMCP 3.5.
+Requires Rust 1.100 or newer. The transport uses RMCP 3.12.
 
 ## Overview
 

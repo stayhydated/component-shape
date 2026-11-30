@@ -5,7 +5,7 @@ generator that consumes component shapes. Applications declaring GPUI shapes or
 MCP inputs should use the macros re-exported by `component-shape-gpui` or
 `component-shape-mcp` instead.
 
-Requires Rust 1.99 or newer. The parsing helpers accept Syn 3 syntax trees.
+Requires Rust 1.100 or newer. The parsing helpers accept Syn 3 syntax trees.
 
 ## Resolve a field's shape
 
