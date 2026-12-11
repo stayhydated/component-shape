@@ -386,3 +386,52 @@ fn open_objects_can_require_fields_outside_properties() {
         })
     );
 }
+
+#[test]
+fn composite_aliases_follow_the_first_branch_that_accepts_the_fields() {
+    #[derive(Debug, serde::Deserialize)]
+    struct Payload<const ARRAY: bool>(Value);
+
+    impl<const ARRAY: bool> crate::McpJsonSchema for Payload<ARRAY> {
+        fn json_schema() -> crate::McpSchema {
+            let branch = |name: &str| {
+                let object = json!({
+                    "type": "object",
+                    "properties": {
+                        (name): { "x-mcpAliases": ["shared", format!("{name}Alias")] }
+                    },
+                    "required": [name],
+                    "additionalProperties": false
+                });
+                if ARRAY {
+                    json!({ "type": "array", "items": object })
+                } else {
+                    object
+                }
+            };
+            let branches = [branch("first"), branch("second")];
+            if ARRAY {
+                schema(json!({ "oneOf": branches }))
+            } else {
+                schema(json!({ "anyOf": branches }))
+            }
+        }
+    }
+
+    let object =
+        <Payload<false> as crate::McpToolValue>::from_tool_value("data", json!({"shared": 1}))
+            .expect("equally applicable branches keep declaration order");
+    assert_eq!(object.0, json!({"first": 1}));
+
+    let second =
+        <Payload<false> as crate::McpToolValue>::from_tool_value("data", json!({"secondAlias": 1}))
+            .expect("only the second object accepts this alias");
+    assert_eq!(second.0, json!({"second": 1}));
+
+    let array = <Payload<true> as crate::McpToolValue>::from_tool_value(
+        "rows",
+        json!([{"second": 1}, {"shared": 2}]),
+    )
+    .expect("the first row selects the second array branch");
+    assert_eq!(array.0, json!([{"second": 1}, {"second": 2}]));
+}

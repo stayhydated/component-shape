@@ -71,6 +71,9 @@ ambiguous facades.
 For mixed arrays, use `prefixItems` for fixed positions and `items` for the
 remaining elements. Test aliases at the boundary. For open objects, use exact
 names for required keys that have no schema in `properties`.
+Distinguish `anyOf` and `oneOf` object branches with required keys. Test shared
+aliases against each branch because the first branch that passes closed-object
+checks determines how the decoder resolves them.
 
 For an untyped handler, convert `McpToolCall` with `into_arguments()`,
 consume fields through the typed `take_*` helpers, and call `finish()?` to

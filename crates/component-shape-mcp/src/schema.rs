@@ -594,6 +594,9 @@ impl<Input> std::ops::Deref for McpTypedTool<Input> {
 /// `allOf`. Both these checks and alias decoding use `prefixItems` by position
 /// and `items` for the remaining elements. Open objects can require keys
 /// without declaring a property schema for each one.
+/// When multiple object or array branches of `anyOf` or `oneOf` match the
+/// input shape, alias decoding uses the first branch that passes closed-object
+/// checks. These checks do not enforce full JSON Schema exclusivity.
 pub trait McpToolValue: Sized {
     /// Returns the schema used for this value inside an MCP argument object.
     fn tool_value_schema() -> McpSchema;

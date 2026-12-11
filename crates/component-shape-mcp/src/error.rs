@@ -488,13 +488,19 @@ fn normalize_with_composite_schema(schema: &Value, value: Value) -> Value {
         let Some(schemas) = schema.get(keyword).and_then(Value::as_array) else {
             continue;
         };
-        let Some(schema) = schemas
+        let mut candidates = schemas
             .iter()
-            .find(|schema| schema_applies_to_value_for_normalization(schema, &value))
-        else {
-            continue;
-        };
-        return normalize_value_against_schema(schema, value);
+            .filter(|schema| schema_applies_to_value_for_normalization(schema, &value))
+            .peekable();
+        while let Some(candidate) = candidates.next() {
+            // Validation already accepted a branch. Only disambiguate competing
+            // shapes, so nullable containers avoid a second recursive walk.
+            if candidates.peek().is_none()
+                || validate_value_against_closed_schema("", candidate, &value).is_ok()
+            {
+                return normalize_value_against_schema(candidate, value);
+            }
+        }
     }
 
     let Some(schemas) = schema.get("allOf").and_then(Value::as_array) else {
