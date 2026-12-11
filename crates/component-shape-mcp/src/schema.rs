@@ -519,6 +519,8 @@ impl McpJsonSchema for Value {
 ///
 /// An optional `Option<T>` field uses its declared field default only when
 /// omitted. An explicit JSON null decodes to `None`, including through aliases.
+/// A container-level `#[serde(default = "path")]` supplies initial values for
+/// omitted and skipped fields. Explicit field defaults take precedence.
 pub trait McpToolInput: Sized {
     /// Returns the input object's JSON Schema.
     fn input_schema() -> McpSchema;

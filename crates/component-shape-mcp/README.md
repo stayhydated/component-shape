@@ -17,6 +17,7 @@ Requires Rust 1.100 or newer. The transport uses RMCP 3.12.
 - Pair nested schemas with decoding through `McpJsonSchema` and `McpToolValue`;
   derive `McpToolInput` for named top-level argument structs.
   Defaults on optional fields apply when the caller omits the field.
+  Field defaults take precedence over a custom Serde container default.
   Documented `McpAny` newtypes accept all JSON values, including null.
   For mixed arrays, closed-object checks and alias decoding use `prefixItems`
   first and `items` for the remaining elements.

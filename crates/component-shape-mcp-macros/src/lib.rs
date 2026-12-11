@@ -37,6 +37,8 @@ pub fn derive_mcp_json_schema(input: TokenStream) -> TokenStream {
 ///
 /// Serde names follow its deserialize-facing field rules. Explicit MCP names
 /// take precedence without changing Serde's field names.
+/// A container-level `#[serde(default = "path")]` initializes the input once.
+/// Supplied values and explicit field defaults override that initializer.
 #[proc_macro_derive(McpToolInput, attributes(mcp, serde))]
 pub fn derive_mcp_tool_input(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);

@@ -68,8 +68,10 @@ fn main() -> Result<(), component_shape_mcp::McpToolError> {
 
 Follow serde deserialize names, aliases, skips, and defaults. Test omission and
 explicit null separately for optional `Option<T>` fields. Only omission uses
-the field default. The derives
-reject `#[serde(flatten)]`; use explicit nested fields or a custom schema and
+the field default. When the struct uses `#[serde(default = "path")]`, compare
+omitted and skipped fields against Serde. Field defaults take precedence.
+
+The derives reject `#[serde(flatten)]`; use explicit nested fields or a custom schema and
 decoder. Use `#[mcp(crate = facade::mcp)]` only for a renamed dependency or
 ambiguous facades.
 

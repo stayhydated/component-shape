@@ -287,3 +287,71 @@ fn optional_field_defaults_distinguish_omission_from_explicit_null() {
     assert_eq!(decode(json!({"size": null, "page": null})), (None, None));
     assert_eq!(decode(json!({"limit": 10, "page": 2})), (Some(10), Some(2)));
 }
+
+#[test]
+fn custom_container_defaults_match_serde() {
+    #[derive(Debug, PartialEq, serde::Deserialize, crate::McpJsonSchema)]
+    struct Region(String);
+
+    #[derive(Debug, PartialEq, serde::Deserialize, crate::McpToolInput)]
+    #[serde(default = "query_defaults")]
+    struct Query {
+        #[serde(alias = "q")]
+        query: String,
+        region: Region,
+        page: Option<u32>,
+        #[serde(default)]
+        offset: usize,
+        #[serde(skip)]
+        source: String,
+    }
+
+    fn query_defaults() -> Query {
+        Query {
+            query: "all".into(),
+            region: Region("global".into()),
+            page: Some(1),
+            offset: 10,
+            source: "internal".into(),
+        }
+    }
+
+    for args in [
+        json!({}),
+        json!({"q": "rust", "page": null}),
+        json!({"query": "books", "page": 3, "offset": 20}),
+    ] {
+        let expected: Query = serde_json::from_value(args.clone()).unwrap();
+        let call = crate::McpToolCall::from_value(Some(args)).unwrap();
+        assert_eq!(Query::from_tool_call(call).unwrap(), expected);
+    }
+}
+
+#[test]
+fn custom_container_defaults_preserve_required_and_unknown_field_checks() {
+    #[derive(Debug, crate::McpToolInput)]
+    #[serde(default = "Self::defaults")]
+    struct Request {
+        #[mcp(required)]
+        id: u32,
+    }
+
+    impl Request {
+        fn defaults() -> Self {
+            Self { id: 0 }
+        }
+    }
+
+    assert_eq!(Request::input_schema()["required"], json!(["id"]));
+    assert_eq!(
+        Request::from_tool_call(crate::McpToolCall::empty()).unwrap_err(),
+        crate::McpToolError::missing_field("id"),
+    );
+    let call = crate::McpToolCall::from_value(Some(json!({"id": 1, "other": 2}))).unwrap();
+    assert!(matches!(
+        Request::from_tool_call(call),
+        Err(crate::McpToolError::UnknownField { .. })
+    ));
+    let call = crate::McpToolCall::from_value(Some(json!({"id": 1}))).unwrap();
+    assert_eq!(Request::from_tool_call(call).unwrap().id, 1);
+}

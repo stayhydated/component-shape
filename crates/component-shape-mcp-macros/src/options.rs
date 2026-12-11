@@ -7,6 +7,7 @@ pub(crate) struct SchemaOptions {
     pub(crate) mcp_rename_all: Option<RenameRule>,
     pub(crate) serde_rename_all: Option<RenameRule>,
     pub(crate) defaulted: bool,
+    pub(crate) serde_default_path: Option<Path>,
     pub(crate) transparent: bool,
 }
 
@@ -498,7 +499,10 @@ fn parse_container_serde_attr(
             Ok(())
         } else if meta.path.is_ident("default") {
             options.defaulted = true;
-            consume_optional_serde_meta_value(&meta)
+            if let FieldDefault::CallPath(path) = parse_serde_default_value(&meta)? {
+                options.serde_default_path = Some(path);
+            }
+            Ok(())
         } else if meta.path.is_ident("transparent") {
             options.transparent = true;
             consume_optional_serde_meta_value(&meta)
@@ -780,6 +784,10 @@ mod tests {
         assert_eq!(options.mcp_rename_all, Some(RenameRule::Snake));
         assert_eq!(options.serde_rename_all, Some(RenameRule::ScreamingSnake));
         assert!(options.defaulted);
+        assert_eq!(
+            options.serde_default_path.to_token_stream().to_string(),
+            "make_default"
+        );
         assert!(options.transparent);
 
         let duplicate: DeriveInput = parse_quote! {

@@ -39,6 +39,10 @@ The derive honors deserialize-facing serde behavior:
 - Defaulted and optional fields are not required. For example, omitting a
   `page: Option<u32>` field marked `#[mcp(default = Some(1))]` selects page 1.
   Sending `"page": null` explicitly sets the field to `None`.
+- Use `#[serde(default = "query_defaults")]` on the struct to initialize omitted
+  and skipped fields from `query_defaults()`. Field defaults override those
+  values. An explicit `#[mcp(required)]` still requires the caller to supply
+  the field.
 - `#[serde(flatten)]` fields are rejected; use an explicit nested field or
   implement a custom schema and decoder.
 - Rust doc comments become descriptions unless an `mcp` description is set.

@@ -14,7 +14,9 @@ Requires Rust 1.100 or newer.
 The derives follow Serde's deserialization names, aliases, skips, and defaults;
 `#[serde(flatten)]` is rejected. Use explicit nested fields or a custom schema and
 decoder instead. For optional `Option<T>` fields, defaults apply on omission.
-Explicit null decodes to `None`. See the [macro API reference][api] for derive attributes.
+Explicit null decodes to `None`. A custom Serde container default supplies omitted
+and skipped values unless the field declares its own default.
+See the [macro API reference][api] for derive attributes.
 
 [codecov-badge]: https://codecov.io/gh/stayhydated/component-shape/branch/master/graph/badge.svg?component=component-shape-mcp-macros
 [codecov]: https://codecov.io/gh/stayhydated/component-shape
