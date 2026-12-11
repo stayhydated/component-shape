@@ -435,3 +435,18 @@ fn composite_aliases_follow_the_first_branch_that_accepts_the_fields() {
     .expect("the first row selects the second array branch");
     assert_eq!(array.0, json!([{"second": 1}, {"second": 2}]));
 }
+
+#[test]
+fn documented_any_newtype_accepts_explicit_null() {
+    /// Arbitrary JSON supplied by the caller.
+    #[derive(serde::Deserialize, crate::McpJsonSchema)]
+    struct Payload(McpAny);
+
+    assert_eq!(
+        Payload::json_schema()["description"],
+        "Arbitrary JSON supplied by the caller."
+    );
+    let payload = <Payload as crate::McpToolValue>::from_tool_value("data", Value::Null)
+        .expect("documentation must not change the values accepted by McpAny");
+    assert_eq!(payload.0.into_value(), Value::Null);
+}

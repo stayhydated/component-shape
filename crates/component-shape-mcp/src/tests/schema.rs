@@ -186,6 +186,14 @@ fn json_schema_trait_supports_aliases_and_containers() {
 #[test]
 fn schema_allows_null_matches_common_schema_forms() {
     assert!(crate::schema_allows_null(&schema(json!({}))));
+    let annotated = crate::McpSchema::any()
+        .with_default("fallback")
+        .with_extension("x-mcpAliases", json!(["old"]));
+    assert!(crate::schema_allows_null(&annotated));
+    assert!(!crate::schema_allows_null(&annotated.with_const("fixed")));
+    assert!(!crate::schema_allows_null(
+        &crate::McpSchema::impossible().with_description("never")
+    ));
     assert!(crate::schema_allows_null(&schema(json!({
         "anyOf": [
             { "type": "string" },

@@ -241,6 +241,9 @@ pub fn nullable_schema(schema: McpSchema) -> McpSchema {
     McpSchema::any_of([schema, McpSchema::null()])
 }
 
+/// Checks whether a typed input schema allows an explicit JSON null.
+/// Adding annotations such as a description or default to an unconstrained
+/// schema leaves it unconstrained.
 pub fn schema_allows_null(schema: &McpSchema) -> bool {
     value_schema_allows_null(schema.as_value())
 }
@@ -248,7 +251,6 @@ pub fn schema_allows_null(schema: &McpSchema) -> bool {
 pub(crate) fn value_schema_allows_null(schema: &Value) -> bool {
     match schema {
         Value::Bool(value) => *value,
-        Value::Object(object) if object.is_empty() => true,
         Value::Object(object) => {
             object.get("type").is_some_and(type_allows_null)
                 || object.get("const").is_some_and(Value::is_null)
@@ -268,6 +270,19 @@ pub(crate) fn value_schema_allows_null(schema: &Value) -> bool {
                     .get("allOf")
                     .and_then(Value::as_array)
                     .is_some_and(|schemas| schemas.iter().all(value_schema_allows_null))
+                || object.keys().all(|key| {
+                    matches!(
+                        key.as_str(),
+                        "title"
+                            | "description"
+                            | "default"
+                            | "examples"
+                            | "deprecated"
+                            | "readOnly"
+                            | "writeOnly"
+                            | "$comment"
+                    ) || key.starts_with("x-")
+                })
         },
         _ => false,
     }

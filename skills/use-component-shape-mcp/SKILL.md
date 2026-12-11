@@ -26,7 +26,8 @@ under `book/src`.
 - Use `McpToolValue` when a value needs paired schema and strict decoding.
 - Use `McpToolInput` for a named top-level argument struct.
 - Use `McpRange<T>` for typed minimum/maximum objects.
-- Use `McpAny` only for intentionally unconstrained JSON.
+- Use `McpAny` only for intentionally unconstrained JSON. A description on a
+  newtype wrapping `McpAny` still permits explicit null.
 - Use `tuple_schema([])` for an empty array. Calling `set_prefix_items([])`
   clears positional schemas and keeps the existing `items` constraint.
 

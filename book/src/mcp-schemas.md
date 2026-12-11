@@ -73,7 +73,8 @@ when the key needs an alias.
 Tool input schemas must describe a top-level object. Output schemas may
 describe any JSON value. Use `McpInput::unsupported()` for a coarse shape
 that should not advertise model input and `McpInput::any()` or `McpAny`
-only for intentionally arbitrary JSON.
+only for intentionally arbitrary JSON. A newtype wrapping `McpAny` still
+accepts explicit JSON null when its doc comment adds a schema description.
 
 ## Decode untyped calls strictly
 
