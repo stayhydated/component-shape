@@ -309,3 +309,80 @@ fn closed_schema_validation_covers_composites_arrays_and_nested_objects() {
     assert!(crate::validate_value_against_closed_schema("value", &json!(true), &json!(1)).is_ok());
     assert!(crate::validate_value_against_closed_schema("value", &json!({}), &Value::Null).is_ok());
 }
+
+#[test]
+fn mixed_arrays_decode_prefix_and_trailing_aliases_by_position() {
+    #[derive(Debug, serde::Deserialize)]
+    struct Rows(Vec<Value>);
+
+    impl crate::McpJsonSchema for Rows {
+        fn json_schema() -> crate::McpSchema {
+            let row = |name: &str| {
+                json!({
+                    "type": "object",
+                    "properties": { (name): { "x-mcpAliases": ["value"] } },
+                    "required": [name],
+                    "additionalProperties": false
+                })
+            };
+            schema(json!({
+                "type": "array",
+                "prefixItems": [row("header")],
+                "items": row("body")
+            }))
+        }
+    }
+
+    let rows = <Rows as crate::McpToolValue>::from_tool_value(
+        "rows",
+        json!([{ "value": 1 }, { "value": 2 }]),
+    )
+    .expect("each position should normalize its own alias");
+    assert_eq!(rows.0, [json!({"header": 1}), json!({"body": 2})]);
+
+    let error = <Rows as crate::McpToolValue>::from_tool_value(
+        "rows",
+        json!([{ "header": 1 }, { "body": 2, "extra": 3 }]),
+    )
+    .expect_err("only trailing rows use the body schema");
+    assert_eq!(
+        error,
+        crate::McpToolError::UnknownField {
+            field: "rows[1].extra".to_string(),
+        }
+    );
+}
+
+#[test]
+fn composite_arrays_check_closed_item_fields() {
+    let rows = json!({
+        "type": "array",
+        "items": { "type": "object", "additionalProperties": false }
+    });
+    for keyword in ["anyOf", "oneOf", "allOf"] {
+        let schema = json!({ (keyword): [rows] });
+        assert_eq!(
+            crate::validate_value_against_closed_schema("rows", &schema, &json!([{"extra": 1}])),
+            Err(crate::McpToolError::UnknownField {
+                field: "rows[0].extra".to_string()
+            }),
+            "{keyword}"
+        );
+    }
+}
+
+#[test]
+fn open_objects_can_require_fields_outside_properties() {
+    let schema = json!({
+        "properties": { "name": { "x-mcpAliases": ["label"] } },
+        "required": ["name", "id"]
+    });
+    crate::validate_value_against_closed_schema("row", &schema, &json!({"label": "one", "id": 1}))
+        .expect("an undeclared required key is allowed on an open object");
+    assert_eq!(
+        crate::validate_value_against_closed_schema("row", &schema, &json!({"label": "one"})),
+        Err(crate::McpToolError::MissingField {
+            field: "row.id".to_string()
+        })
+    );
+}

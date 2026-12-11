@@ -589,6 +589,11 @@ impl<Input> std::ops::Deref for McpTypedTool<Input> {
 /// implements [`McpJsonSchema`] and [`serde::de::DeserializeOwned`] gets the
 /// default implementation; JSON null is accepted only when the generated schema
 /// allows null.
+///
+/// Closed-object checks descend into arrays under `anyOf`, `oneOf`, and
+/// `allOf`. Both these checks and alias decoding use `prefixItems` by position
+/// and `items` for the remaining elements. Open objects can require keys
+/// without declaring a property schema for each one.
 pub trait McpToolValue: Sized {
     /// Returns the schema used for this value inside an MCP argument object.
     fn tool_value_schema() -> McpSchema;

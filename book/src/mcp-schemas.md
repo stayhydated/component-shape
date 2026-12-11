@@ -51,6 +51,15 @@ Use typed builders such as `McpSchema::string()`,
 `McpSchema::object().with_properties(...)`. Reserve `McpSchema::new(...)`
 for JSON Schema keywords that the typed builders do not cover.
 
+For an array with a header and repeated rows, put the header schema in
+`prefixItems` and the row schema in `items`. The decoder checks nested object
+fields and resolves aliases using the schema at each position. Closed-object
+checks also descend into arrays in `anyOf`, `oneOf`, and `allOf` branches.
+
+An open object can require a key such as `id` without listing it in
+`properties`. Supply that key by its exact name. Declare a property schema
+when the key needs an alias.
+
 Tool input schemas must describe a top-level object. Output schemas may
 describe any JSON value. Use `McpInput::unsupported()` for a coarse shape
 that should not advertise model input and `McpInput::any()` or `McpAny`

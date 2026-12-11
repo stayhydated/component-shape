@@ -68,6 +68,10 @@ reject `#[serde(flatten)]`; use explicit nested fields or a custom schema and
 decoder. Use `#[mcp(crate = facade::mcp)]` only for a renamed dependency or
 ambiguous facades.
 
+For mixed arrays, use `prefixItems` for fixed positions and `items` for the
+remaining elements. Test aliases at the boundary. For open objects, use exact
+names for required keys that have no schema in `properties`.
+
 For an untyped handler, convert `McpToolCall` with `into_arguments()`,
 consume fields through the typed `take_*` helpers, and call `finish()?` to
 reject unknown fields.
