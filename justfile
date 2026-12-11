@@ -6,6 +6,7 @@ default:
 fmt:
     cargo sort-derives
     cargo fmt
+    cargo fmt --manifest-path ci/feature-consumer/Cargo.toml
     taplo fmt
     rumdl fmt .
 
@@ -27,6 +28,9 @@ check:
 
 test:
     cargo test --workspace --all-features --locked
+
+test-features:
+    bash .github/scripts/check-features.sh
 
 cov:
     cargo llvm-cov --workspace --exclude xtask --exclude web --all-features --all-targets

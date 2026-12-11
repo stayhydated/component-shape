@@ -1,7 +1,7 @@
 # CI consumer checks
 
 Run `just quality` for non-mutating repository checks and
-`.github/scripts/check-features.sh` for the isolated consumer checks. CI uses
+`just test-features` for the isolated consumer checks. CI uses
 project-maintained rumdl, typos and cargo-deny Actions, checksum-verified Taplo
 and ShellCheck installation, and the official actionlint image. Local checks
 use the same pinned tool versions specified in the workflow. CI selects Rust 1.100.0, matching the repository's local toolchain file.

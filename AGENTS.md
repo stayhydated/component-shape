@@ -61,6 +61,7 @@ component-shape and shared metadata independent of its protocol runtime.
 Run the narrowest check that covers the change:
 
 - Crate behavior: `cargo test -p <crate> --all-features --locked`.
+- Isolated MCP feature combinations: `just test-features`.
 - MCP property tests: `cargo test -p component-shape-mcp --all-features --locked properties`.
   Keep generated inputs bounded and schema witnesses paired while shrinking;
   expected results must not call the validator under test.
