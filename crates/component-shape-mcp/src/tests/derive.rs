@@ -262,3 +262,28 @@ fn unit_tool_input_accepts_only_empty_arguments() {
         })
     );
 }
+
+#[test]
+fn optional_field_defaults_distinguish_omission_from_explicit_null() {
+    fn default_limit() -> Option<u32> {
+        Some(25)
+    }
+
+    #[derive(crate::McpToolInput)]
+    struct Query {
+        #[serde(default = "default_limit", alias = "size")]
+        limit: Option<u32>,
+        #[mcp(default = Some(1))]
+        page: Option<u32>,
+    }
+
+    let decode = |arguments| {
+        let call = crate::McpToolCall::from_value(Some(arguments)).unwrap();
+        let query = Query::from_tool_call(call).unwrap();
+        (query.limit, query.page)
+    };
+
+    assert_eq!(decode(json!({})), (Some(25), Some(1)));
+    assert_eq!(decode(json!({"size": null, "page": null})), (None, None));
+    assert_eq!(decode(json!({"limit": 10, "page": 2})), (Some(10), Some(2)));
+}

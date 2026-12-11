@@ -516,6 +516,9 @@ impl McpJsonSchema for Value {
 /// [`McpToolValue`]. The derive also implements [`McpJsonSchema`] for the input
 /// struct, so object-shaped tool inputs can be reused as nested field or filter
 /// values.
+///
+/// An optional `Option<T>` field uses its declared field default only when
+/// omitted. An explicit JSON null decodes to `None`, including through aliases.
 pub trait McpToolInput: Sized {
     /// Returns the input object's JSON Schema.
     fn input_schema() -> McpSchema;

@@ -239,21 +239,6 @@ fn decode_field_tokens(
     } = field;
     let alias_tokens = quote! { &[#(#aliases),*] };
 
-    if is_option_type(ty) {
-        if required {
-            return Ok(quote! {
-                __component_shape_mcp_arguments
-                    .take_required_tool_value_from::<#ty>(#field_name, #alias_tokens)?
-            });
-        }
-
-        return Ok(quote! {
-            __component_shape_mcp_arguments
-                .take_present_tool_value_from::<#ty>(#field_name, #alias_tokens)?
-                .flatten()
-        });
-    }
-
     if required {
         return Ok(quote! {
             __component_shape_mcp_arguments
@@ -263,6 +248,7 @@ fn decode_field_tokens(
 
     let default_tokens = match default {
         Some(default) => default.tokens(),
+        None if is_option_type(ty) => quote! { ::core::option::Option::None },
         None if container_defaulted => {
             generics
                 .make_where_clause()

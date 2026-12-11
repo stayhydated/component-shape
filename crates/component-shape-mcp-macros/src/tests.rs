@@ -323,6 +323,8 @@ fn derive_tool_input_treats_mcp_default_value_as_rust_expression() {
         struct SearchArgs {
             #[mcp(optional, default = false)]
             include_archived: bool,
+            #[mcp(default = Some(25))]
+            limit: Option<u32>,
         }
     };
 
@@ -332,6 +334,7 @@ fn derive_tool_input_treats_mcp_default_value_as_rust_expression() {
         .to_string();
 
     assert!(expanded.contains("false"));
+    assert!(expanded.contains("Some (25)"));
 }
 
 #[test]

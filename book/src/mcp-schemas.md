@@ -36,7 +36,9 @@ The derive honors deserialize-facing serde behavior:
   preserve MCP's word-based case conversion. Decoding translates those names to
   Serde's deserialization names.
 - Deserialization-skipped fields are omitted.
-- Defaulted and optional fields are not required.
+- Defaulted and optional fields are not required. For example, omitting a
+  `page: Option<u32>` field marked `#[mcp(default = Some(1))]` selects page 1.
+  Sending `"page": null` explicitly sets the field to `None`.
 - `#[serde(flatten)]` fields are rejected; use an explicit nested field or
   implement a custom schema and decoder.
 - Rust doc comments become descriptions unless an `mcp` description is set.
