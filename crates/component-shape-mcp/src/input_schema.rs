@@ -65,43 +65,48 @@ pub fn apply_validation_schema_metadata(
 }
 
 /// Reflect supported literal validation parameters into a JSON Schema object.
+/// Length and nonempty hints tighten existing string and array bounds in any order.
 pub fn apply_validation_schema_hints(object: &mut Map<String, Value>, rules: &[McpValidationRule]) {
     for rule in rules {
         match rule.validator() {
-            "LenValidation" => apply_len_validation_schema_hint(*rule, object),
+            "LenValidation" => {
+                let bound = |name| {
+                    rule.params()
+                        .iter()
+                        .find(|param| param.name() == name)
+                        .and_then(|param| param.literal_value())
+                        .and_then(literal_to_u64)
+                };
+                apply_length_bounds(object, bound("min"), bound("max"));
+            },
             "RangeValidation" => apply_range_validation_schema_hint(*rule, object),
-            "NonEmptyValidation" => apply_non_empty_validation_schema_hint(object),
+            "NonEmptyValidation" => apply_length_bounds(object, Some(1), None),
             _ => {},
         }
     }
 }
 
-fn apply_len_validation_schema_hint(rule: McpValidationRule, object: &mut Map<String, Value>) {
-    let Some(schema_type) = primary_schema_type(object) else {
-        return;
-    };
-    let (min_keyword, max_keyword) = match schema_type {
-        "string" => ("minLength", "maxLength"),
-        "array" => ("minItems", "maxItems"),
+fn apply_length_bounds(object: &mut Map<String, Value>, min: Option<u64>, max: Option<u64>) {
+    let (min_key, max_key) = match primary_schema_type(object) {
+        Some("string") => ("minLength", "maxLength"),
+        Some("array") => ("minItems", "maxItems"),
         _ => return,
     };
-    if let Some(min) = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "min")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_u64)
+    if let Some(min) = min
+        && object
+            .get(min_key)
+            .and_then(Value::as_u64)
+            .is_none_or(|old| min > old)
     {
-        object.insert(min_keyword.to_string(), Value::Number(min.into()));
+        object.insert(min_key.to_string(), Value::from(min));
     }
-    if let Some(max) = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "max")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_u64)
+    if let Some(max) = max
+        && object
+            .get(max_key)
+            .and_then(Value::as_u64)
+            .is_none_or(|old| max < old)
     {
-        object.insert(max_keyword.to_string(), Value::Number(max.into()));
+        object.insert(max_key.to_string(), Value::from(max));
     }
 }
 
@@ -150,22 +155,6 @@ fn apply_range_validation_schema_hint(rule: McpValidationRule, object: &mut Map<
             "maximum"
         };
         object.insert(keyword.to_string(), max);
-    }
-}
-
-fn apply_non_empty_validation_schema_hint(object: &mut Map<String, Value>) {
-    match primary_schema_type(object) {
-        Some("string") => {
-            object
-                .entry("minLength")
-                .or_insert(Value::Number(1_u64.into()));
-        },
-        Some("array") => {
-            object
-                .entry("minItems")
-                .or_insert(Value::Number(1_u64.into()));
-        },
-        _ => {},
     }
 }
 

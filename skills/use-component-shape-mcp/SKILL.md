@@ -97,6 +97,8 @@ to preserve canonical issue scope, source field, label, index, validator, and
 typed runtime parameters. A failed error with no issues still fails at form scope.
 Keep static schema descriptors as descriptive metadata; runtime rules execute
 through Koruma. Shared core metadata remains independent of protocol and GPUI.
+Use `apply_validation_schema_hints` to combine length and nonempty rules.
+The strictest length bounds apply regardless of rule order.
 
 ## Enforce schema and result rules
 

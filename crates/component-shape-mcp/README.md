@@ -24,6 +24,7 @@ Requires Rust 1.100 or newer. The transport uses RMCP 3.12.
   the first branch that passes closed-object checks.
 - Register typed handlers, or execute Koruma rules before dispatch with
   `add_koruma_tool` and `add_koruma_tool_async`.
+  Length hints preserve stricter string and array bounds.
 - Validate successful structured output against compiled schemas with bundled
   references and no external retrieval. Formats remain annotations.
 - Compose tools, resources, and prompts through `McpServer`; serve stdio at the
