@@ -356,3 +356,14 @@ fn schema_normalization_covers_composites_aliases_and_collection_items() {
         );
     }
 }
+
+#[test]
+fn empty_prefix_clears_positions_and_preserves_trailing_items() {
+    let array = crate::McpSchema::array(crate::McpSchema::integer());
+    let mut mixed = array
+        .clone()
+        .with_prefix_items([crate::McpSchema::string()]);
+    assert_eq!(mixed["prefixItems"][0]["type"], "string");
+    mixed.set_prefix_items([]);
+    assert_eq!(mixed.as_value(), array.as_value());
+}

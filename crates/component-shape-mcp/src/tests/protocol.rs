@@ -66,7 +66,8 @@ fn server_exposes_tools_through_rmcp_protocol() {
                     Some(schema(json!({
                         "type": "object",
                         "properties": {
-                            "value": { "type": "integer" }
+                            "value": { "type": "integer" },
+                            "empty": crate::tuple_schema([]).into_value()
                         },
                         "required": ["value"],
                         "additionalProperties": false
@@ -130,7 +131,7 @@ fn server_exposes_tools_through_rmcp_protocol() {
             .peer()
             .call_tool(
                 CallToolRequestParams::new("echo").with_arguments(
-                    json!({ "value": 42 })
+                    json!({ "value": 42, "empty": [] })
                         .as_object()
                         .expect("arguments should be an object")
                         .clone(),
@@ -149,17 +150,19 @@ fn server_exposes_tools_through_rmcp_protocol() {
                 .0["io.modelcontextprotocol/serverInfo"]["name"],
             "test-server"
         );
-        assert_eq!(result.structured_content.expect("structured")["value"], 42);
+        assert_eq!(result.structured_content, Some(json!({"value": 42, "empty": []})));
 
-        let invalid = client
-            .peer()
-            .call_tool(CallToolRequestParams::new("echo").with_arguments(
-                json!({"value": "wrong type"}).as_object().unwrap().clone(),
-            ))
-            .await
-            .expect("invalid handler output remains a tool result");
-        assert_eq!(invalid.is_error, Some(true));
-        assert_eq!(invalid.structured_content.unwrap()["error"]["kind"], "invalid_tool_output");
+        for arguments in [json!({"value": "wrong type"}), json!({"value": 42, "empty": [1]})] {
+            let invalid = client
+                .peer()
+                .call_tool(CallToolRequestParams::new("echo").with_arguments(
+                    arguments.as_object().unwrap().clone(),
+                ))
+                .await
+                .expect("invalid handler output remains a tool result");
+            assert_eq!(invalid.is_error, Some(true));
+            assert_eq!(invalid.structured_content.unwrap()["error"]["kind"], "invalid_tool_output");
+        }
 
         client.cancel().await.expect("client should close");
         server_handle.await.expect("server should finish");

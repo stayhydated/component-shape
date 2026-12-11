@@ -241,6 +241,7 @@ impl McpSchema {
         self
     }
 
+    /// Sets positional item schemas. An empty iterator clears the prefix.
     pub fn with_prefix_items<I>(mut self, item_schemas: I) -> Self
     where
         I: IntoIterator<Item = McpSchema>,
@@ -329,19 +330,24 @@ impl McpSchema {
         self.set_extension("items", item_schema.into_value());
     }
 
+    /// Replaces the positional schemas without changing the trailing `items` schema.
+    /// An empty iterator removes `prefixItems`, which must be nonempty when present.
     pub fn set_prefix_items<I>(&mut self, item_schemas: I)
     where
         I: IntoIterator<Item = McpSchema>,
     {
-        self.set_extension(
-            "prefixItems",
-            Value::Array(
-                item_schemas
-                    .into_iter()
-                    .map(McpSchema::into_value)
-                    .collect(),
-            ),
-        );
+        let Some(object) = self.as_object_mut() else {
+            return;
+        };
+        let items: Vec<_> = item_schemas
+            .into_iter()
+            .map(McpSchema::into_value)
+            .collect();
+        if items.is_empty() {
+            object.remove("prefixItems");
+        } else {
+            object.insert("prefixItems".to_string(), Value::Array(items));
+        }
     }
 
     pub fn set_properties(&mut self, properties: McpSchemaProperties) {
@@ -910,7 +916,7 @@ pub fn unique_array_schema(item_schema: McpSchema) -> McpSchema {
     array_schema(item_schema).with_unique_items(true)
 }
 
-/// Build a fixed-length tuple schema.
+/// Build a fixed-length tuple schema. An empty iterator describes only `[]`.
 pub fn tuple_schema<I>(item_schemas: I) -> McpSchema
 where
     I: IntoIterator<Item = McpSchema>,

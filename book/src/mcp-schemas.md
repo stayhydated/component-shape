@@ -56,6 +56,10 @@ For an array with a header and repeated rows, put the header schema in
 fields and resolves aliases using the schema at each position. Closed-object
 checks also descend into arrays in `anyOf`, `oneOf`, and `allOf` branches.
 
+Use `tuple_schema([])` for a fixed array that must be empty. To remove positional
+constraints from an existing array, call `set_prefix_items([])`. This preserves
+the `items` schema, which then applies to every element.
+
 When several `anyOf` or `oneOf` branches describe objects or arrays, the decoder
 uses the first branch that passes closed-object checks to resolve aliases.
 For example, if only the second array branch accepts the first row, its aliases

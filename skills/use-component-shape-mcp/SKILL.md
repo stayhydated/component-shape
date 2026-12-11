@@ -27,6 +27,8 @@ under `book/src`.
 - Use `McpToolInput` for a named top-level argument struct.
 - Use `McpRange<T>` for typed minimum/maximum objects.
 - Use `McpAny` only for intentionally unconstrained JSON.
+- Use `tuple_schema([])` for an empty array. Calling `set_prefix_items([])`
+  clears positional schemas and keeps the existing `items` constraint.
 
 The default crate features include the derives.
 

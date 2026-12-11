@@ -18,6 +18,7 @@ Requires Rust 1.100 or newer. The transport uses RMCP 3.12.
   derive `McpToolInput` for named top-level argument structs.
   For mixed arrays, closed-object checks and alias decoding use `prefixItems`
   first and `items` for the remaining elements.
+  Use `tuple_schema([])` when only an empty array is valid.
   For competing object or array branches in `anyOf` and `oneOf`, aliases follow
   the first branch that passes closed-object checks.
 - Register typed handlers, or execute Koruma rules before dispatch with
