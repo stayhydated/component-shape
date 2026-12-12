@@ -29,6 +29,9 @@ The repeated field prefix is removed; an identical field and suffix returns
 `None` so the generator can choose its own fallback. See the [API reference][api]
 for token, span, import, and shape-resolution helpers.
 
+Use `imports::ImportSet::try_to_token_stream` for caller-supplied imports.
+It reports invalid paths, names, and rename aliases as `syn::Error`.
+
 [codecov-badge]: https://codecov.io/gh/stayhydated/component-shape/branch/master/graph/badge.svg?component=component-shape-codegen
 [codecov]: https://codecov.io/gh/stayhydated/component-shape
 [crate-badge]: https://img.shields.io/crates/v/component-shape-codegen.svg?label=component-shape-codegen

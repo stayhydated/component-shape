@@ -35,6 +35,8 @@ are:
   letter or underscore; empty strings and `_` are rejected.
 - Use `RustPath`, `RustType`, and `RustExpr` to preserve validated Rust
   syntax.
+- Propagate `ImportSet::try_to_token_stream` errors for caller-supplied
+  import paths and aliases.
 - Normalize framework events into `ValueChange::Unchanged`,
   `ValueChange::Set`, or `ValueChange::Clear`.
 
