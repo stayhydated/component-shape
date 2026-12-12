@@ -31,8 +31,8 @@ derive_more = "2.1.1"
 dioxus = { default-features = false, version = "0.7.10" }
 gpui-kit = "0.12.0"
 heck = "0.5.0"
-jiff = { features = [ "serde" ], version = "1.0.3" }
-jsonschema = { default-features = false, version = "0.63.2" }
+jiff = { features = [ "serde" ], version = "1.1.1" }
+jsonschema = { default-features = false, version = "0.65.0" }
 koruma = "0.14.0"
 koruma-collection = "0.14.0"
 koruma-core = { default-features = false, version = "0.14.0" }
@@ -40,18 +40,18 @@ prettyplease = "0.3.0"
 proc-macro-crate = "3.5.0"
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
-rmcp = { default-features = false, features = [ "server", "transport-io" ], version = "3.12.0" }
+rmcp = { default-features = false, features = [ "server", "transport-io" ], version = "3.13.0" }
 rust_decimal = "1.43.0"
-serde = "1.0.229"
-serde_json = "1.0.154"
-stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "725f956bc796433e9cecf6a58494a4f8702e7efa" }
-stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "725f956bc796433e9cecf6a58494a4f8702e7efa" }
-stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "725f956bc796433e9cecf6a58494a4f8702e7efa" }
+serde = "1.0.230"
+serde_json = "1.0.157"
+stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "dff72ff515a396952ecca2375547f759a0e97b2c" }
+stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "dff72ff515a396952ecca2375547f759a0e97b2c" }
+stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "dff72ff515a396952ecca2375547f759a0e97b2c" }
 strum = "0.28.0"
 syn = { default-features = false, version = "3.0.10" }
 thiserror = "2.0.21"
-tokio = "1.54.1"
-trybuild = "1.0.126"
+tokio = "1.54.2"
+trybuild = "1.0.127"
 web = { path = "web" }
 
 [profile.dev]

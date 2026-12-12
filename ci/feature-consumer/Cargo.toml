@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 component-shape-mcp = { default-features = false, path = "../../crates/component-shape-mcp" }
-jiff = { features = [ "serde" ], optional = true, version = "1.0.3" }
+jiff = { features = [ "serde" ], optional = true, version = "1.1.1" }
 rust_decimal = { optional = true, version = "1.43.0" }
 
 [features]
