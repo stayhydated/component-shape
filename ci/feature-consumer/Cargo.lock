@@ -135,7 +135,7 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "component-shape"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "derive_more",
  "heck",
@@ -155,7 +155,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-mcp"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "component-shape",
  "component-shape-mcp-macros",
@@ -173,7 +173,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-mcp-macros"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -603,9 +603,9 @@ dependencies = [
 
 [[package]]
 name = "koruma-core"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a7ef575b9cc36503c96ef250079b2f1d06d99842d15e36f46014ba0c56a8f5d"
+checksum = "f25f3cef60fad03370ab994b75d6eff92c73e611ab8144581f11a789f3a615e3"
 
 [[package]]
 name = "libc"
