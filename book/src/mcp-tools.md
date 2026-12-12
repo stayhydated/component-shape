@@ -45,6 +45,12 @@ using the transport described in [Servers and stdio](mcp-server.md).
 Use the async registration methods when the handler returns a future. Use an
 untyped tool only when the integration must decode a dynamic argument set.
 
+For in-process calls, `call_tool` runs synchronous handlers and checks their
+outputs on the calling thread. If decoding or Koruma validation fails, it
+returns the error immediately. When an async handler creates a future,
+`call_tool` waits for a dedicated thread to run it on a Tokio runtime.
+Use `call_tool_async` in async code to await the future on your own runtime.
+
 ## Execute Koruma domain rules
 
 Derive `koruma::Koruma` alongside `McpToolInput` and register domain inputs through

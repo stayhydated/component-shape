@@ -26,8 +26,7 @@ fn registry(output_schema: Option<McpSchema>, output: Value) -> McpToolRegistry 
 }
 
 fn cached_validation(c: &mut Criterion) {
-    // The synchronous bridge creates a thread/runtime per call. Reuse one
-    // runtime here so these workloads measure in-process async dispatch.
+    // Reuse one runtime to measure cached validation through call_tool_async.
     let runtime = tokio::runtime::Builder::new_current_thread()
         .build()
         .expect("benchmark runtime should build");

@@ -79,6 +79,12 @@ fn koruma_server_builder_validates_before_async_future_creation_and_checks_outpu
         .build()
         .expect("build server");
     assert_validation(server.call_tool("sync", Some(json!({"count": 0}))));
+    assert_validation(server.call_tool("async", Some(json!({"count": 0}))));
+    let rejected = server.call_tool("async", Some(json!({"count": 0, "extra": true})));
+    assert_eq!(
+        rejected.structured_content.unwrap()["error"]["kind"],
+        "unknown_field"
+    );
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
