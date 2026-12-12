@@ -4,7 +4,7 @@ Run `just quality` for non-mutating repository checks and
 `just test-features` for the isolated consumer checks. CI uses
 project-maintained rumdl, typos and cargo-deny Actions, checksum-verified Taplo
 and ShellCheck installation, and the official actionlint image. Local checks
-use the same pinned tool versions specified in the workflow. CI selects Rust 1.100.0, matching the repository's local toolchain file.
+use the same pinned tool versions specified in the workflow. CI selects Rust 1.100.1, matching the repository's local toolchain file.
 
 `feature-consumer` declares its own workspace and lockfile. Each feature case
 runs separately with `--no-default-features --locked`, so workspace tests and
@@ -21,7 +21,7 @@ checks do not replace the existing workspace tests or their doctests. Dependabot
 includes both workspaces in its monthly grouped Cargo updates, preserving the
 existing major-only policy.
 
-The site job uses Dioxus CLI 0.7.10, matching the existing deployment workflow
+The site job uses Dioxus CLI 0.7.12, matching the existing deployment workflow
 through the pinned shared helper, and invokes the existing book, llms.txt and
 static-site generators. Locked metadata is checked before the build, and
 changes to tracked Cargo lockfiles fail the final drift check. The pinned
