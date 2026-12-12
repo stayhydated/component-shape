@@ -290,10 +290,10 @@ fn optional_field_defaults_distinguish_omission_from_explicit_null() {
 
 #[test]
 fn custom_container_defaults_match_serde() {
-    #[derive(Debug, PartialEq, serde::Deserialize, crate::McpJsonSchema)]
+    #[derive(Debug, serde::Deserialize, crate::McpJsonSchema, PartialEq)]
     struct Region(String);
 
-    #[derive(Debug, PartialEq, serde::Deserialize, crate::McpToolInput)]
+    #[derive(Debug, serde::Deserialize, crate::McpToolInput, PartialEq)]
     #[serde(default = "query_defaults")]
     struct Query {
         #[serde(alias = "q")]
