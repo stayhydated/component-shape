@@ -456,34 +456,31 @@ fn nested_field_name(parent: &str, child: &str) -> String {
 }
 
 pub(crate) fn normalize_value_against_schema(schema: &Value, value: Value) -> Value {
-    if schema_has_composite_keywords(schema) {
-        return normalize_with_composite_schema(schema, value);
-    }
-
     let Value::Object(schema) = schema else {
         return value;
     };
 
+    // Choose branches against the original wire names, then apply the sibling
+    // schema keywords that closed-object validation also checked.
+    let value = normalize_with_composite_schema(schema, value);
     match value {
-        Value::Object(value) => normalize_object_value_against_schema(schema, value),
-        Value::Array(value) => normalize_array_value_against_schema(schema, value),
+        Value::Object(value)
+            if schema.contains_key("properties")
+                || additional_properties_schema(schema).is_some() =>
+        {
+            normalize_object_value_against_schema(schema, value)
+        },
+        Value::Array(value)
+            if schema.contains_key("prefixItems") || schema.contains_key("items") =>
+        {
+            normalize_array_value_against_schema(schema, value)
+        },
         Value::String(value) => normalize_string_value_against_schema(schema, value),
         value => value,
     }
 }
 
-fn schema_has_composite_keywords(schema: &Value) -> bool {
-    let Value::Object(schema) = schema else {
-        return false;
-    };
-    schema.contains_key("anyOf") || schema.contains_key("oneOf") || schema.contains_key("allOf")
-}
-
-fn normalize_with_composite_schema(schema: &Value, value: Value) -> Value {
-    let Value::Object(schema) = schema else {
-        return value;
-    };
-
+fn normalize_with_composite_schema(schema: &Map<String, Value>, value: Value) -> Value {
     for keyword in ["anyOf", "oneOf"] {
         let Some(schemas) = schema.get(keyword).and_then(Value::as_array) else {
             continue;

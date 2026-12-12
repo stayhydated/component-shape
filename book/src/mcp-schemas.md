@@ -82,6 +82,8 @@ When several `anyOf` or `oneOf` branches describe objects or arrays, the decoder
 uses the first branch that passes closed-object checks to resolve aliases.
 For example, if only the second array branch accepts the first row, its aliases
 apply to every row. Use distinct required keys to distinguish branches.
+The decoder also resolves aliases declared in `properties` beside a branch
+keyword such as `allOf`.
 These checks do not enforce every JSON Schema constraint or `oneOf` exclusivity.
 
 An open object can require a key such as `id` without listing it in

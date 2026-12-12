@@ -450,3 +450,39 @@ fn documented_any_newtype_accepts_explicit_null() {
         .expect("documentation must not change the values accepted by McpAny");
     assert_eq!(payload.0.into_value(), Value::Null);
 }
+
+#[test]
+fn composite_inputs_normalize_sibling_and_branch_properties() {
+    #[derive(Debug, serde::Deserialize, PartialEq)]
+    struct Query {
+        term: String,
+        limit: u32,
+    }
+
+    impl crate::McpJsonSchema for Query {
+        fn json_schema() -> crate::McpSchema {
+            schema(json!({
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "x-mcpAliases": ["q"], "x-mcpDecodeName": "term"}
+                },
+                "required": ["query"],
+                "allOf": [{
+                    "properties": {"limit": {"type": "integer", "x-mcpAliases": ["size"]}},
+                    "required": ["limit"]
+                }]
+            }))
+        }
+    }
+
+    let input =
+        <Query as crate::McpToolValue>::from_tool_value("input", json!({"q": "rust", "size": 3}))
+            .expect("both aliases were accepted by the closed-object checks");
+    assert_eq!(
+        input,
+        Query {
+            term: "rust".into(),
+            limit: 3
+        }
+    );
+}
