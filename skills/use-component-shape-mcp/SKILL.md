@@ -70,6 +70,12 @@ Follow serde deserialize names, aliases, skips, and defaults. Test omission and
 explicit null separately for optional `Option<T>` fields. Only omission uses
 the field default. When the struct uses `#[serde(default = "path")]`, compare
 omitted and skipped fields against Serde. Field defaults take precedence.
+For top-level `McpToolInput`, bare `#[serde(default)]` defaults each field
+independently. Use `#[serde(default = "Query::default")]` to invoke the struct's
+`Default` implementation. Qualified paths such as `<Query as Default>::default`
+also work. For a generic field, check the field type implements `Default` when
+the decoder calls `Default::default()`. Use Serde attributes for nested value
+defaults.
 
 The derives reject `#[serde(flatten)]`; use explicit nested fields or a custom schema and
 decoder. Use `#[mcp(crate = facade::mcp)]` only for a renamed dependency or

@@ -7,7 +7,7 @@ pub(crate) struct SchemaOptions {
     pub(crate) mcp_rename_all: Option<RenameRule>,
     pub(crate) serde_rename_all: Option<RenameRule>,
     pub(crate) defaulted: bool,
-    pub(crate) serde_default_path: Option<Path>,
+    pub(crate) serde_default_path: Option<syn::ExprPath>,
     pub(crate) transparent: bool,
 }
 
@@ -281,7 +281,7 @@ pub(crate) struct FieldOptions {
 pub(crate) enum FieldDefault {
     Default,
     Expr(Expr),
-    CallPath(Path),
+    CallPath(syn::ExprPath),
 }
 
 impl FieldDefault {

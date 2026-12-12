@@ -398,6 +398,27 @@ fn derive_tool_input_covers_required_options_container_defaults_and_descriptions
 }
 
 #[test]
+fn derive_tool_input_adds_bounds_only_for_generated_default_calls() {
+    let input: DeriveInput = syn::parse_quote! {
+        struct Args<T, U, V, W> {
+            #[serde(default)]
+            value: T,
+            #[mcp(skip, default)]
+            skipped: U,
+            #[mcp(required, default)]
+            required: V,
+            #[serde(default = "make_value")]
+            custom: W,
+        }
+    };
+    let expanded = expand_mcp_tool_input(input).unwrap().to_string();
+    assert!(expanded.contains("T : :: core :: default :: Default"));
+    assert!(expanded.contains("U : :: core :: default :: Default"));
+    assert!(!expanded.contains("V : :: core :: default :: Default"));
+    assert!(!expanded.contains("W : :: core :: default :: Default"));
+}
+
+#[test]
 fn derive_tool_input_rejects_optional_non_option_fields_without_defaults() {
     let input: DeriveInput = syn::parse_quote! {
         struct SearchArgs {

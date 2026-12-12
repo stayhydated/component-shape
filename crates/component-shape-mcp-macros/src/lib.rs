@@ -39,6 +39,10 @@ pub fn derive_mcp_json_schema(input: TokenStream) -> TokenStream {
 /// take precedence without changing Serde's field names.
 /// A container-level `#[serde(default = "path")]` initializes the input once.
 /// Supplied values and explicit field defaults override that initializer.
+/// Bare `#[serde(default)]` defaults each field independently. Use an explicit
+/// path such as `#[serde(default = "Query::default")]` for the struct's own defaults.
+/// Serde defaults accept qualified paths on both structs and fields. Generated
+/// `Default::default()` calls require `Default` on the field type.
 #[proc_macro_derive(McpToolInput, attributes(mcp, serde))]
 pub fn derive_mcp_tool_input(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);

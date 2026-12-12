@@ -521,6 +521,9 @@ impl McpJsonSchema for Value {
 /// omitted. An explicit JSON null decodes to `None`, including through aliases.
 /// A container-level `#[serde(default = "path")]` supplies initial values for
 /// omitted and skipped fields. Explicit field defaults take precedence.
+/// Bare `#[serde(default)]` defaults each field independently for compatibility
+/// with inputs that do not implement [`Default`]. To call the struct's own
+/// implementation, use an explicit path such as `#[serde(default = "Query::default")]`.
 pub trait McpToolInput: Sized {
     /// Returns the input object's JSON Schema.
     fn input_schema() -> McpSchema;
@@ -599,7 +602,7 @@ impl<Input> std::ops::Deref for McpTypedTool<Input> {
 /// both JSON Schema metadata and strict serde-based decoding. Any type that
 /// implements [`McpJsonSchema`] and [`serde::de::DeserializeOwned`] gets the
 /// default implementation; JSON null is accepted only when the generated schema
-/// allows null.
+/// allows null. Use Serde field defaults for nested values.
 ///
 /// Closed-object checks descend into arrays under `anyOf`, `oneOf`, and
 /// `allOf`. Both these checks and alias decoding use `prefixItems` by position

@@ -19,6 +19,21 @@ The derive follows serde deserialize names and aliases, rejects unknown input
 fields, and decodes each field through `McpToolValue`. It also implements
 `McpJsonSchema`, so the argument type can be nested in another schema.
 
+For a top-level `McpToolInput`, omitting a `page: Option<u32>` field marked
+`#[mcp(default = Some(1))]` selects page 1. Sending `"page": null` sets it to
+`None`. Use `#[serde(default = "query_defaults")]` on the struct to initialize
+omitted and skipped fields from `query_defaults()`. Field defaults override
+those values. An explicit `#[mcp(required)]` still requires the field.
+
+Bare `#[serde(default)]` on a top-level input lets the decoder default each
+field independently, even when the struct has no `Default` implementation.
+Serde itself calls the struct's `Default` implementation. To use that same
+implementation in both decoders, write `#[serde(default = "Query::default")]`
+on a struct named `Query`. Serde defaults on structs and fields also accept
+qualified paths such as `<Query as Default>::default`. For generic inputs,
+the derive adds a `Default` bound on the field type when it generates a
+`Default::default()` call, including for skipped fields.
+
 ## Describe nested values
 
 Derive `McpJsonSchema` for application-owned named structs, transparent
@@ -36,13 +51,10 @@ The derive honors deserialize-facing serde behavior:
   preserve MCP's word-based case conversion. Decoding translates those names to
   Serde's deserialization names.
 - Deserialization-skipped fields are omitted.
-- Defaulted and optional fields are not required. For example, omitting a
-  `page: Option<u32>` field marked `#[mcp(default = Some(1))]` selects page 1.
-  Sending `"page": null` explicitly sets the field to `None`.
-- Use `#[serde(default = "query_defaults")]` on the struct to initialize omitted
-  and skipped fields from `query_defaults()`. Field defaults override those
-  values. An explicit `#[mcp(required)]` still requires the caller to supply
-  the field.
+- Defaulted and optional fields are not required. The standard `McpToolValue`
+  decoder uses Serde for nested values. To default a nested `page: Option<u32>`
+  to page 1, use `#[serde(default = "first_page")]` with a function
+  `fn first_page() -> Option<u32> { Some(1) }`.
 - `#[serde(flatten)]` fields are rejected; use an explicit nested field or
   implement a custom schema and decoder.
 - Rust doc comments become descriptions unless an `mcp` description is set.

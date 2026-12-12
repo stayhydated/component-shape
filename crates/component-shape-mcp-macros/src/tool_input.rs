@@ -69,15 +69,12 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
             let default = options
                 .default_value
                 .as_ref()
-                .map(FieldDefault::tokens)
-                .unwrap_or_else(|| {
-                    generics
-                        .make_where_clause()
-                        .predicates
-                        .push(parse_quote!(#ty: ::core::default::Default));
-                    quote! { ::core::default::Default::default() }
-                });
-            field_tokens.push(initialize(default));
+                .unwrap_or(&FieldDefault::Default);
+            field_tokens.push(initialize(field_default_tokens(
+                default,
+                &ty,
+                &mut generics,
+            )));
             continue;
         }
 
@@ -245,6 +242,20 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
     })
 }
 
+fn field_default_tokens(
+    default: &FieldDefault,
+    ty: &Type,
+    generics: &mut syn::Generics,
+) -> proc_macro2::TokenStream {
+    if matches!(default, FieldDefault::Default) {
+        generics
+            .make_where_clause()
+            .predicates
+            .push(parse_quote!(#ty: ::core::default::Default));
+    }
+    default.tokens()
+}
+
 struct DecodeField<'a> {
     ty: &'a Type,
     field_name: &'a LitStr,
@@ -276,15 +287,9 @@ fn decode_field_tokens(
     }
 
     let default_tokens = match default {
-        Some(default) => default.tokens(),
+        Some(default) => field_default_tokens(default, ty, generics),
         None if is_option_type(ty) => quote! { ::core::option::Option::None },
-        None if container_defaulted => {
-            generics
-                .make_where_clause()
-                .predicates
-                .push(parse_quote!(#ty: ::core::default::Default));
-            quote! { ::core::default::Default::default() }
-        },
+        None if container_defaulted => field_default_tokens(&FieldDefault::Default, ty, generics),
         None => {
             return Err(syn::Error::new_spanned(
                 ty,
