@@ -13,7 +13,16 @@ Requires Rust 1.100 or newer.
 
 The derives follow Serde's deserialization names, aliases, skips, and defaults;
 `#[serde(flatten)]` is rejected. Use explicit nested fields or a custom schema and
-decoder instead. See the [macro API reference][api] for derive attributes.
+decoder instead. For optional `Option<T>` fields, defaults apply on omission.
+Explicit null decodes to `None`. A custom Serde container default supplies omitted
+and skipped values unless the field declares its own default.
+For top-level `McpToolInput`, bare `#[serde(default)]` defaults each field
+independently. Use `#[serde(default = "Query::default")]` to call the struct's
+own `Default` implementation. Serde defaults also accept qualified paths such
+as `<Query as Default>::default`. For generic inputs the derive adds `Default`
+bounds on the field types it initializes with `Default::default()`.
+Nested values use Serde for decoding.
+See the [macro API reference][api] for derive attributes.
 
 [codecov-badge]: https://codecov.io/gh/stayhydated/component-shape/branch/master/graph/badge.svg?component=component-shape-mcp-macros
 [codecov]: https://codecov.io/gh/stayhydated/component-shape

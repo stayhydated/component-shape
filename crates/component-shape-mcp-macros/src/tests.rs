@@ -323,6 +323,8 @@ fn derive_tool_input_treats_mcp_default_value_as_rust_expression() {
         struct SearchArgs {
             #[mcp(optional, default = false)]
             include_archived: bool,
+            #[mcp(default = Some(25))]
+            limit: Option<u32>,
         }
     };
 
@@ -332,6 +334,7 @@ fn derive_tool_input_treats_mcp_default_value_as_rust_expression() {
         .to_string();
 
     assert!(expanded.contains("false"));
+    assert!(expanded.contains("Some (25)"));
 }
 
 #[test]
@@ -392,6 +395,27 @@ fn derive_tool_input_covers_required_options_container_defaults_and_descriptions
     assert!(expanded.contains("take_required_tool_value_from :: < Option < String > >"));
     assert!(expanded.contains("Default :: default"));
     assert!(expanded.contains("internal : 3"));
+}
+
+#[test]
+fn derive_tool_input_adds_bounds_only_for_generated_default_calls() {
+    let input: DeriveInput = syn::parse_quote! {
+        struct Args<T, U, V, W> {
+            #[serde(default)]
+            value: T,
+            #[mcp(skip, default)]
+            skipped: U,
+            #[mcp(required, default)]
+            required: V,
+            #[serde(default = "make_value")]
+            custom: W,
+        }
+    };
+    let expanded = expand_mcp_tool_input(input).unwrap().to_string();
+    assert!(expanded.contains("T : :: core :: default :: Default"));
+    assert!(expanded.contains("U : :: core :: default :: Default"));
+    assert!(!expanded.contains("V : :: core :: default :: Default"));
+    assert!(!expanded.contains("W : :: core :: default :: Default"));
 }
 
 #[test]

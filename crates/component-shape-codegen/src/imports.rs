@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use proc_macro2::TokenStream;
-use quote::{format_ident, quote};
+use quote::quote;
 
 /// The alias applied to an imported item.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -69,10 +69,15 @@ impl ImportSet {
     /// paths may come from user input.
     pub fn to_token_stream(&self) -> TokenStream {
         self.try_to_token_stream()
-            .expect("valid import parent path in ImportSet")
+            .expect("valid import paths and aliases in ImportSet")
     }
 
     /// Fallible version of [`Self::to_token_stream`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`syn::Error`] for an invalid parent path, item name, or
+    /// rename alias. Bare imports are skipped.
     pub fn try_to_token_stream(&self) -> syn::Result<TokenStream> {
         let mut grouped: BTreeMap<&str, Vec<(&'static str, Option<&Alias>)>> = BTreeMap::new();
 
@@ -97,22 +102,25 @@ impl ImportSet {
                 )
             })?;
 
-            let item_tokens: Vec<TokenStream> = items
-                .iter()
-                .map(|(name, alias)| {
-                    let name_ident = format_ident!("{}", name);
-                    match alias {
-                        Some(Alias::Anonymous) => quote! { #name_ident as _ },
-                        Some(Alias::Rename(alias)) => {
-                            let alias_ident = format_ident!("{}", alias);
-                            quote! { #name_ident as #alias_ident }
-                        },
-                        None => quote! { #name_ident },
-                    }
-                })
-                .collect();
+            let mut item_tokens = Vec::with_capacity(items.len());
+            for &(name, alias) in items {
+                let name_ident = match name {
+                    // A group can import its parent with `use module::{self, Item}`.
+                    "self" => syn::Ident::new("self", proc_macro2::Span::call_site()),
+                    _ => parse_import_ident(name, "name")?,
+                };
+                item_tokens.push(match alias {
+                    Some(Alias::Anonymous | Alias::Rename("_")) => quote! { #name_ident as _ },
+                    Some(Alias::Rename(alias)) => {
+                        let alias_ident = parse_import_ident(alias, "alias")?;
+                        quote! { #name_ident as #alias_ident }
+                    },
+                    None => quote! { #name_ident },
+                });
+            }
 
-            if item_tokens.len() == 1 {
+            // Rust requires braces around a `self` import even when it stands alone.
+            if item_tokens.len() == 1 && items[0].0 != "self" {
                 let single = &item_tokens[0];
                 tokens.extend(quote! { use #parent_path::#single; });
             } else {
@@ -122,6 +130,15 @@ impl ImportSet {
 
         Ok(tokens)
     }
+}
+
+fn parse_import_ident(value: &str, kind: &str) -> syn::Result<syn::Ident> {
+    syn::parse_str(value).map_err(|err| {
+        syn::Error::new(
+            err.span(),
+            format!("invalid import {kind} `{value}`: {err}"),
+        )
+    })
 }
 
 #[cfg(test)]
@@ -201,6 +218,52 @@ mod tests {
                 .contains("invalid import parent path `gpui_kit::123`"),
             "unexpected error: {error}"
         );
+    }
+
+    #[test]
+    fn reports_invalid_item_names() {
+        for name in ["module::bad-name", "module::", "module::123", "module::fn"] {
+            let mut imports = ImportSet::default();
+            imports.add(ImportItem::path(name));
+            let error = imports
+                .try_to_token_stream()
+                .expect_err("invalid import item");
+            assert!(error.to_string().contains("invalid import name"), "{error}");
+        }
+    }
+
+    #[test]
+    fn reports_invalid_rename_aliases() {
+        for alias in ["bad-name", "", "123", "fn"] {
+            let mut imports = ImportSet::default();
+            imports.add(ImportItem::aliased("module::Item", Alias::Rename(alias)));
+            let error = imports.try_to_token_stream().expect_err("invalid alias");
+            assert!(
+                error.to_string().contains("invalid import alias"),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn preserves_grouped_self_and_raw_identifiers() {
+        let mut imports = ImportSet::default();
+        imports.add(ImportItem::path("module::self"));
+        imports.add(ImportItem::aliased(
+            "module::r#type",
+            Alias::Rename("r#match"),
+        ));
+        let tokens = imports.try_to_token_stream().expect("valid imports");
+        assert_eq!(compact(tokens), "usemodule::{r#typeasr#match,self};");
+    }
+
+    #[test]
+    fn braces_single_self_imports_and_preserves_underscore_renames() {
+        let mut imports = ImportSet::default();
+        imports.add(ImportItem::path("std::fmt::self"));
+        imports.add(ImportItem::aliased("std::io::Read", Alias::Rename("_")));
+        let tokens = imports.try_to_token_stream().expect("valid imports");
+        assert_eq!(compact(tokens), "usestd::fmt::{self};usestd::io::Readas_;");
     }
 
     #[test]

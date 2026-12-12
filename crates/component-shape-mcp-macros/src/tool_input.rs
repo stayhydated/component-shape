@@ -39,6 +39,7 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
         },
     };
 
+    let custom_default = schema_options.serde_default_path.as_ref();
     let mut field_tokens = Vec::new();
     let mut schema_field_tokens = Vec::new();
     let mut wire_names = BTreeMap::new();
@@ -54,21 +55,26 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
             .or_else(|| doc_description(&field.attrs))
             .map(|description| LitStr::new(&description, field_ident.span()));
         let ty = field.ty;
+        let initialize = |value: proc_macro2::TokenStream| {
+            if custom_default.is_some() {
+                quote! { __component_shape_mcp_input.#field_ident = #value; }
+            } else {
+                quote! { #field_ident: #value }
+            }
+        };
         if options.skip {
+            if custom_default.is_some() && options.default_value.is_none() {
+                continue;
+            }
             let default = options
                 .default_value
                 .as_ref()
-                .map(FieldDefault::tokens)
-                .unwrap_or_else(|| {
-                    generics
-                        .make_where_clause()
-                        .predicates
-                        .push(parse_quote!(#ty: ::core::default::Default));
-                    quote! { ::core::default::Default::default() }
-                });
-            field_tokens.push(quote! {
-                #field_ident: #default
-            });
+                .unwrap_or(&FieldDefault::Default);
+            field_tokens.push(initialize(field_default_tokens(
+                default,
+                &ty,
+                &mut generics,
+            )));
             continue;
         }
 
@@ -151,6 +157,20 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
                 }
             }
         });
+        // Keep the container's value on omission, including for Option fields.
+        // A present null still goes through the field decoder.
+        if custom_default.is_some() && !required && default.is_none() {
+            field_tokens.push(quote! {
+                if let ::core::option::Option::Some(__component_shape_mcp_value) =
+                    __component_shape_mcp_arguments.take_present_tool_value_from::<#ty>(
+                        #field_name_lit, &[#(#alias_literals),*],
+                    )?
+                {
+                    __component_shape_mcp_input.#field_ident = __component_shape_mcp_value;
+                }
+            });
+            continue;
+        }
         let field_decode = decode_field_tokens(
             DecodeField {
                 ty: &ty,
@@ -162,11 +182,19 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
             },
             &mut generics,
         )?;
-        field_tokens.push(quote! {
-            #field_ident: #field_decode
-        });
+        field_tokens.push(initialize(field_decode));
     }
 
+    let construct_input = if let Some(path) = custom_default {
+        quote! {
+            let mut __component_shape_mcp_input: Self = #path();
+            #(#field_tokens)*
+        }
+    } else {
+        quote! {
+            let __component_shape_mcp_input = Self { #(#field_tokens,)* };
+        }
+    };
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
     let schema_tokens = described_schema_tokens(
         quote! {
@@ -198,9 +226,7 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
             ) -> ::core::result::Result<Self, #mcp_crate::McpToolError> {
                 let mut __component_shape_mcp_arguments =
                     __component_shape_mcp_call.into_arguments();
-                let __component_shape_mcp_input = Self {
-                    #(#field_tokens,)*
-                };
+                #construct_input
                 __component_shape_mcp_arguments.finish()?;
                 ::core::result::Result::Ok(__component_shape_mcp_input)
             }
@@ -214,6 +240,20 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
             }
         }
     })
+}
+
+fn field_default_tokens(
+    default: &FieldDefault,
+    ty: &Type,
+    generics: &mut syn::Generics,
+) -> proc_macro2::TokenStream {
+    if matches!(default, FieldDefault::Default) {
+        generics
+            .make_where_clause()
+            .predicates
+            .push(parse_quote!(#ty: ::core::default::Default));
+    }
+    default.tokens()
 }
 
 struct DecodeField<'a> {
@@ -239,21 +279,6 @@ fn decode_field_tokens(
     } = field;
     let alias_tokens = quote! { &[#(#aliases),*] };
 
-    if is_option_type(ty) {
-        if required {
-            return Ok(quote! {
-                __component_shape_mcp_arguments
-                    .take_required_tool_value_from::<#ty>(#field_name, #alias_tokens)?
-            });
-        }
-
-        return Ok(quote! {
-            __component_shape_mcp_arguments
-                .take_present_tool_value_from::<#ty>(#field_name, #alias_tokens)?
-                .flatten()
-        });
-    }
-
     if required {
         return Ok(quote! {
             __component_shape_mcp_arguments
@@ -262,14 +287,9 @@ fn decode_field_tokens(
     }
 
     let default_tokens = match default {
-        Some(default) => default.tokens(),
-        None if container_defaulted => {
-            generics
-                .make_where_clause()
-                .predicates
-                .push(parse_quote!(#ty: ::core::default::Default));
-            quote! { ::core::default::Default::default() }
-        },
+        Some(default) => field_default_tokens(default, ty, generics),
+        None if is_option_type(ty) => quote! { ::core::option::Option::None },
+        None if container_defaulted => field_default_tokens(&FieldDefault::Default, ty, generics),
         None => {
             return Err(syn::Error::new_spanned(
                 ty,

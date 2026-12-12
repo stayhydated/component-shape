@@ -10,14 +10,27 @@ this crate re-exports shared `McpInput` metadata from the
 [component-shape project][project].
 Applications choose Koruma domain rules and own authorization and handler policy.
 
-Requires Rust 1.100 or newer. The transport uses RMCP 3.12.
+Requires Rust 1.100 or newer. The transport uses RMCP 3.13.
 
 ## Overview
 
 - Pair nested schemas with decoding through `McpJsonSchema` and `McpToolValue`;
   derive `McpToolInput` for named top-level argument structs.
+  Defaults on optional fields apply when the caller omits the field.
+  Field defaults take precedence over a custom Serde container default.
+  Bare `#[serde(default)]` on a top-level input defaults each field independently.
+  Use `#[serde(default = "Query::default")]` to invoke the struct's `Default`
+  implementation. Use Serde defaults for nested values.
+  Documented `McpAny` newtypes accept all JSON values, including null.
+  For mixed arrays, closed-object checks and alias decoding use `prefixItems`
+  first and `items` for the remaining elements.
+  Use `tuple_schema([])` when only an empty array is valid.
+  For competing object or array branches in `anyOf` and `oneOf`, aliases follow
+  the first branch that passes closed-object checks.
+  Aliases in `properties` alongside `allOf` also apply.
 - Register typed handlers, or execute Koruma rules before dispatch with
   `add_koruma_tool` and `add_koruma_tool_async`.
+  Length and range hints preserve stricter string, array, and numeric bounds.
 - Validate successful structured output against compiled schemas with bundled
   references and no external retrieval. Formats remain annotations.
 - Compose tools, resources, and prompts through `McpServer`; serve stdio at the

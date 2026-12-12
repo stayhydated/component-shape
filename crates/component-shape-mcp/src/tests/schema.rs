@@ -186,6 +186,14 @@ fn json_schema_trait_supports_aliases_and_containers() {
 #[test]
 fn schema_allows_null_matches_common_schema_forms() {
     assert!(crate::schema_allows_null(&schema(json!({}))));
+    let annotated = crate::McpSchema::any()
+        .with_default("fallback")
+        .with_extension("x-mcpAliases", json!(["old"]));
+    assert!(crate::schema_allows_null(&annotated));
+    assert!(!crate::schema_allows_null(&annotated.with_const("fixed")));
+    assert!(!crate::schema_allows_null(
+        &crate::McpSchema::impossible().with_description("never")
+    ));
     assert!(crate::schema_allows_null(&schema(json!({
         "anyOf": [
             { "type": "string" },
@@ -251,32 +259,46 @@ fn schema_conversions_and_remaining_json_schema_impls_are_exercised() {
     let tuple: (Option<i32>, Option<i32>) = range.into();
     assert_eq!(tuple, (Some(1), Some(3)));
 
-    let schemas = [
-        <f32 as crate::McpJsonSchema>::json_schema(),
-        <f64 as crate::McpJsonSchema>::json_schema(),
-        <rust_decimal::Decimal as crate::McpJsonSchema>::json_schema(),
-        <char as crate::McpJsonSchema>::json_schema(),
-        <PathBuf as crate::McpJsonSchema>::json_schema(),
-        <Path as crate::McpJsonSchema>::json_schema(),
-        <jiff::civil::Date as crate::McpJsonSchema>::json_schema(),
-        <jiff::civil::DateTime as crate::McpJsonSchema>::json_schema(),
-        <jiff::Timestamp as crate::McpJsonSchema>::json_schema(),
-        <[String; 2] as crate::McpJsonSchema>::json_schema(),
-        <BTreeSet<String> as crate::McpJsonSchema>::json_schema(),
-        <HashMap<String, i32> as crate::McpJsonSchema>::json_schema(),
-        <BTreeMap<String, i32> as crate::McpJsonSchema>::json_schema(),
-        <Box<String> as crate::McpJsonSchema>::json_schema(),
-        <() as crate::McpJsonSchema>::json_schema(),
-        <&str as crate::McpJsonSchema>::json_schema(),
-        <Cow<'static, str> as crate::McpJsonSchema>::json_schema(),
-    ];
-    assert_eq!(schemas[0]["type"], "number");
-    assert_eq!(schemas[3]["type"], "string");
-    assert_eq!(schemas[8]["format"], "date-time");
-    assert_eq!(schemas[9]["minItems"], 2);
-    assert_eq!(schemas[10]["uniqueItems"], true);
-    assert_eq!(schemas[11]["additionalProperties"]["type"], "integer");
-    assert_eq!(schemas[14]["type"], "null");
+    assert_eq!(f32::json_schema()["type"], "number");
+    assert_eq!(f64::json_schema()["type"], "number");
+    for schema in [
+        char::json_schema(),
+        PathBuf::json_schema(),
+        Path::json_schema(),
+        Box::<String>::json_schema(),
+        <&str>::json_schema(),
+        Cow::<'static, str>::json_schema(),
+    ] {
+        assert_eq!(schema["type"], "string");
+    }
+    assert_eq!(<[String; 2]>::json_schema()["minItems"], 2);
+    assert_eq!(BTreeSet::<String>::json_schema()["uniqueItems"], true);
+    for schema in [
+        HashMap::<String, i32>::json_schema(),
+        BTreeMap::<String, i32>::json_schema(),
+    ] {
+        assert_eq!(schema["additionalProperties"]["type"], "integer");
+    }
+    assert_eq!(<()>::json_schema()["type"], "null");
+}
+
+#[cfg(feature = "jiff")]
+#[test]
+fn jiff_schemas_distinguish_civil_time_from_timestamps() {
+    assert_eq!(jiff::civil::Date::json_schema()["format"], "date");
+    let civil = jiff::civil::DateTime::json_schema();
+    assert_eq!(civil["type"], "string");
+    assert!(civil.as_value().get("format").is_none());
+    assert_eq!(jiff::Timestamp::json_schema()["format"], "date-time");
+}
+
+#[cfg(feature = "rust_decimal")]
+#[test]
+fn decimal_schema_accepts_numbers_and_strings() {
+    assert_eq!(
+        rust_decimal::Decimal::json_schema()["anyOf"],
+        json!([{ "type": "number" }, { "type": "string" }])
+    );
 }
 
 #[test]
@@ -355,4 +377,15 @@ fn schema_normalization_covers_composites_aliases_and_collection_items() {
             value
         );
     }
+}
+
+#[test]
+fn empty_prefix_clears_positions_and_preserves_trailing_items() {
+    let array = crate::McpSchema::array(crate::McpSchema::integer());
+    let mut mixed = array
+        .clone()
+        .with_prefix_items([crate::McpSchema::string()]);
+    assert_eq!(mixed["prefixItems"][0]["type"], "string");
+    mixed.set_prefix_items([]);
+    assert_eq!(mixed.as_value(), array.as_value());
 }

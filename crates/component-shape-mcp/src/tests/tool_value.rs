@@ -309,3 +309,180 @@ fn closed_schema_validation_covers_composites_arrays_and_nested_objects() {
     assert!(crate::validate_value_against_closed_schema("value", &json!(true), &json!(1)).is_ok());
     assert!(crate::validate_value_against_closed_schema("value", &json!({}), &Value::Null).is_ok());
 }
+
+#[test]
+fn mixed_arrays_decode_prefix_and_trailing_aliases_by_position() {
+    #[derive(Debug, serde::Deserialize)]
+    struct Rows(Vec<Value>);
+
+    impl crate::McpJsonSchema for Rows {
+        fn json_schema() -> crate::McpSchema {
+            let row = |name: &str| {
+                json!({
+                    "type": "object",
+                    "properties": { (name): { "x-mcpAliases": ["value"] } },
+                    "required": [name],
+                    "additionalProperties": false
+                })
+            };
+            schema(json!({
+                "type": "array",
+                "prefixItems": [row("header")],
+                "items": row("body")
+            }))
+        }
+    }
+
+    let rows = <Rows as crate::McpToolValue>::from_tool_value(
+        "rows",
+        json!([{ "value": 1 }, { "value": 2 }]),
+    )
+    .expect("each position should normalize its own alias");
+    assert_eq!(rows.0, [json!({"header": 1}), json!({"body": 2})]);
+
+    let error = <Rows as crate::McpToolValue>::from_tool_value(
+        "rows",
+        json!([{ "header": 1 }, { "body": 2, "extra": 3 }]),
+    )
+    .expect_err("only trailing rows use the body schema");
+    assert_eq!(
+        error,
+        crate::McpToolError::UnknownField {
+            field: "rows[1].extra".to_string(),
+        }
+    );
+}
+
+#[test]
+fn composite_arrays_check_closed_item_fields() {
+    let rows = json!({
+        "type": "array",
+        "items": { "type": "object", "additionalProperties": false }
+    });
+    for keyword in ["anyOf", "oneOf", "allOf"] {
+        let schema = json!({ (keyword): [rows] });
+        assert_eq!(
+            crate::validate_value_against_closed_schema("rows", &schema, &json!([{"extra": 1}])),
+            Err(crate::McpToolError::UnknownField {
+                field: "rows[0].extra".to_string()
+            }),
+            "{keyword}"
+        );
+    }
+}
+
+#[test]
+fn open_objects_can_require_fields_outside_properties() {
+    let schema = json!({
+        "properties": { "name": { "x-mcpAliases": ["label"] } },
+        "required": ["name", "id"]
+    });
+    crate::validate_value_against_closed_schema("row", &schema, &json!({"label": "one", "id": 1}))
+        .expect("an undeclared required key is allowed on an open object");
+    assert_eq!(
+        crate::validate_value_against_closed_schema("row", &schema, &json!({"label": "one"})),
+        Err(crate::McpToolError::MissingField {
+            field: "row.id".to_string()
+        })
+    );
+}
+
+#[test]
+fn composite_aliases_follow_the_first_branch_that_accepts_the_fields() {
+    #[derive(Debug, serde::Deserialize)]
+    struct Payload<const ARRAY: bool>(Value);
+
+    impl<const ARRAY: bool> crate::McpJsonSchema for Payload<ARRAY> {
+        fn json_schema() -> crate::McpSchema {
+            let branch = |name: &str| {
+                let object = json!({
+                    "type": "object",
+                    "properties": {
+                        (name): { "x-mcpAliases": ["shared", format!("{name}Alias")] }
+                    },
+                    "required": [name],
+                    "additionalProperties": false
+                });
+                if ARRAY {
+                    json!({ "type": "array", "items": object })
+                } else {
+                    object
+                }
+            };
+            let branches = [branch("first"), branch("second")];
+            if ARRAY {
+                schema(json!({ "oneOf": branches }))
+            } else {
+                schema(json!({ "anyOf": branches }))
+            }
+        }
+    }
+
+    let object =
+        <Payload<false> as crate::McpToolValue>::from_tool_value("data", json!({"shared": 1}))
+            .expect("equally applicable branches keep declaration order");
+    assert_eq!(object.0, json!({"first": 1}));
+
+    let second =
+        <Payload<false> as crate::McpToolValue>::from_tool_value("data", json!({"secondAlias": 1}))
+            .expect("only the second object accepts this alias");
+    assert_eq!(second.0, json!({"second": 1}));
+
+    let array = <Payload<true> as crate::McpToolValue>::from_tool_value(
+        "rows",
+        json!([{"second": 1}, {"shared": 2}]),
+    )
+    .expect("the first row selects the second array branch");
+    assert_eq!(array.0, json!([{"second": 1}, {"second": 2}]));
+}
+
+#[test]
+fn documented_any_newtype_accepts_explicit_null() {
+    /// Arbitrary JSON supplied by the caller.
+    #[derive(serde::Deserialize, crate::McpJsonSchema)]
+    struct Payload(McpAny);
+
+    assert_eq!(
+        Payload::json_schema()["description"],
+        "Arbitrary JSON supplied by the caller."
+    );
+    let payload = <Payload as crate::McpToolValue>::from_tool_value("data", Value::Null)
+        .expect("documentation must not change the values accepted by McpAny");
+    assert_eq!(payload.0.into_value(), Value::Null);
+}
+
+#[test]
+fn composite_inputs_normalize_sibling_and_branch_properties() {
+    #[derive(Debug, serde::Deserialize, PartialEq)]
+    struct Query {
+        term: String,
+        limit: u32,
+    }
+
+    impl crate::McpJsonSchema for Query {
+        fn json_schema() -> crate::McpSchema {
+            schema(json!({
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "x-mcpAliases": ["q"], "x-mcpDecodeName": "term"}
+                },
+                "required": ["query"],
+                "allOf": [{
+                    "properties": {"limit": {"type": "integer", "x-mcpAliases": ["size"]}},
+                    "required": ["limit"]
+                }]
+            }))
+        }
+    }
+
+    let input =
+        <Query as crate::McpToolValue>::from_tool_value("input", json!({"q": "rust", "size": 3}))
+            .expect("both aliases were accepted by the closed-object checks");
+    assert_eq!(
+        input,
+        Query {
+            term: "rust".into(),
+            limit: 3
+        }
+    );
+}

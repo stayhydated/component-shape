@@ -262,3 +262,199 @@ fn unit_tool_input_accepts_only_empty_arguments() {
         })
     );
 }
+
+#[test]
+fn optional_field_defaults_distinguish_omission_from_explicit_null() {
+    fn default_limit() -> Option<u32> {
+        Some(25)
+    }
+
+    #[derive(crate::McpToolInput)]
+    struct Query {
+        #[serde(default = "default_limit", alias = "size")]
+        limit: Option<u32>,
+        #[mcp(default = Some(1))]
+        page: Option<u32>,
+    }
+
+    let decode = |arguments| {
+        let call = crate::McpToolCall::from_value(Some(arguments)).unwrap();
+        let query = Query::from_tool_call(call).unwrap();
+        (query.limit, query.page)
+    };
+
+    assert_eq!(decode(json!({})), (Some(25), Some(1)));
+    assert_eq!(decode(json!({"size": null, "page": null})), (None, None));
+    assert_eq!(decode(json!({"limit": 10, "page": 2})), (Some(10), Some(2)));
+}
+
+#[test]
+fn custom_container_defaults_match_serde() {
+    #[derive(Debug, serde::Deserialize, crate::McpJsonSchema, PartialEq)]
+    struct Region(String);
+
+    #[derive(Debug, serde::Deserialize, crate::McpToolInput, PartialEq)]
+    #[serde(default = "query_defaults")]
+    struct Query {
+        #[serde(alias = "q")]
+        query: String,
+        region: Region,
+        page: Option<u32>,
+        #[serde(default)]
+        offset: usize,
+        #[serde(skip)]
+        source: String,
+    }
+
+    fn query_defaults() -> Query {
+        Query {
+            query: "all".into(),
+            region: Region("global".into()),
+            page: Some(1),
+            offset: 10,
+            source: "internal".into(),
+        }
+    }
+
+    for args in [
+        json!({}),
+        json!({"q": "rust", "page": null}),
+        json!({"query": "books", "page": 3, "offset": 20}),
+    ] {
+        let expected: Query = serde_json::from_value(args.clone()).unwrap();
+        let call = crate::McpToolCall::from_value(Some(args)).unwrap();
+        assert_eq!(Query::from_tool_call(call).unwrap(), expected);
+    }
+}
+
+#[test]
+fn custom_container_defaults_preserve_required_and_unknown_field_checks() {
+    #[derive(Debug, crate::McpToolInput)]
+    #[serde(default = "Self::defaults")]
+    struct Request {
+        #[mcp(required)]
+        id: u32,
+    }
+
+    impl Request {
+        fn defaults() -> Self {
+            Self { id: 0 }
+        }
+    }
+
+    assert_eq!(Request::input_schema()["required"], json!(["id"]));
+    assert_eq!(
+        Request::from_tool_call(crate::McpToolCall::empty()).unwrap_err(),
+        crate::McpToolError::missing_field("id"),
+    );
+    let call = crate::McpToolCall::from_value(Some(json!({"id": 1, "other": 2}))).unwrap();
+    assert!(matches!(
+        Request::from_tool_call(call),
+        Err(crate::McpToolError::UnknownField { .. })
+    ));
+    let call = crate::McpToolCall::from_value(Some(json!({"id": 1}))).unwrap();
+    assert_eq!(Request::from_tool_call(call).unwrap().id, 1);
+}
+
+#[test]
+fn nested_values_use_serde_field_defaults() {
+    fn first_page() -> Option<u32> {
+        Some(1)
+    }
+
+    #[derive(serde::Deserialize, crate::McpJsonSchema)]
+    struct Pagination {
+        #[serde(default = "first_page")]
+        page: Option<u32>,
+    }
+
+    #[derive(crate::McpToolInput)]
+    struct Query {
+        pagination: Pagination,
+    }
+
+    let decode = |pagination: Value| {
+        let call =
+            crate::McpToolCall::from_value(Some(json!({ "pagination": pagination }))).unwrap();
+        Query::from_tool_call(call).unwrap().pagination.page
+    };
+    assert_eq!(decode(json!({})), Some(1));
+    assert_eq!(decode(json!({ "page": null })), None);
+}
+
+#[test]
+fn bare_container_default_does_not_require_default_on_the_input() {
+    #[derive(crate::McpToolInput)]
+    #[serde(default)]
+    struct Query {
+        page: u32,
+    }
+    let query = Query::from_tool_call(crate::McpToolCall::empty()).unwrap();
+    assert_eq!(query.page, 0);
+}
+
+#[test]
+fn explicit_struct_default_matches_serde() {
+    #[derive(Debug, serde::Deserialize, crate::McpToolInput, PartialEq)]
+    #[serde(default = "Query::default")]
+    struct Query {
+        page: u32,
+    }
+    impl Default for Query {
+        fn default() -> Self {
+            Self { page: 1 }
+        }
+    }
+    let expected: Query = serde_json::from_value(json!({})).unwrap();
+    assert_eq!(expected.page, 1);
+    assert_eq!(
+        Query::from_tool_call(crate::McpToolCall::empty()).unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn qualified_container_and_field_default_paths_match_serde() {
+    #[derive(Debug, serde::Deserialize, crate::McpToolInput, PartialEq)]
+    #[serde(default = "<Query as Default>::default")]
+    struct Query {
+        page: u32,
+        #[serde(default = "<u32 as Default>::default")]
+        offset: u32,
+    }
+
+    impl Default for Query {
+        fn default() -> Self {
+            Self {
+                page: 1,
+                offset: 10,
+            }
+        }
+    }
+
+    let expected: Query = serde_json::from_value(json!({})).unwrap();
+    assert_eq!(expected, Query { page: 1, offset: 0 });
+    assert_eq!(
+        Query::from_tool_call(crate::McpToolCall::empty()).unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn generic_defaults_require_only_the_defaulted_field_type() {
+    struct Marker;
+
+    #[derive(crate::McpToolInput)]
+    struct Query<T, U, V> {
+        #[serde(default)]
+        value: T,
+        #[mcp(skip, default)]
+        internal: U,
+        #[serde(skip, default)]
+        marker: std::marker::PhantomData<V>,
+    }
+
+    let input = Query::<u32, String, Marker>::from_tool_call(crate::McpToolCall::empty()).unwrap();
+    assert_eq!(input.value, 0);
+    assert!(input.internal.is_empty());
+}

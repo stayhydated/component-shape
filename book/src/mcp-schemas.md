@@ -19,6 +19,21 @@ The derive follows serde deserialize names and aliases, rejects unknown input
 fields, and decodes each field through `McpToolValue`. It also implements
 `McpJsonSchema`, so the argument type can be nested in another schema.
 
+For a top-level `McpToolInput`, omitting a `page: Option<u32>` field marked
+`#[mcp(default = Some(1))]` selects page 1. Sending `"page": null` sets it to
+`None`. Use `#[serde(default = "query_defaults")]` on the struct to initialize
+omitted and skipped fields from `query_defaults()`. Field defaults override
+those values. An explicit `#[mcp(required)]` still requires the field.
+
+Bare `#[serde(default)]` on a top-level input lets the decoder default each
+field independently, even when the struct has no `Default` implementation.
+Serde itself calls the struct's `Default` implementation. To use that same
+implementation in both decoders, write `#[serde(default = "Query::default")]`
+on a struct named `Query`. Serde defaults on structs and fields also accept
+qualified paths such as `<Query as Default>::default`. For generic inputs,
+the derive adds a `Default` bound on the field type when it generates a
+`Default::default()` call, including for skipped fields.
+
 ## Describe nested values
 
 Derive `McpJsonSchema` for application-owned named structs, transparent
@@ -36,7 +51,10 @@ The derive honors deserialize-facing serde behavior:
   preserve MCP's word-based case conversion. Decoding translates those names to
   Serde's deserialization names.
 - Deserialization-skipped fields are omitted.
-- Defaulted and optional fields are not required.
+- Defaulted and optional fields are not required. The standard `McpToolValue`
+  decoder uses Serde for nested values. To default a nested `page: Option<u32>`
+  to page 1, use `#[serde(default = "first_page")]` with a function
+  `fn first_page() -> Option<u32> { Some(1) }`.
 - `#[serde(flatten)]` fields are rejected; use an explicit nested field or
   implement a custom schema and decoder.
 - Rust doc comments become descriptions unless an `mcp` description is set.
@@ -51,10 +69,32 @@ Use typed builders such as `McpSchema::string()`,
 `McpSchema::object().with_properties(...)`. Reserve `McpSchema::new(...)`
 for JSON Schema keywords that the typed builders do not cover.
 
+For an array with a header and repeated rows, put the header schema in
+`prefixItems` and the row schema in `items`. The decoder checks nested object
+fields and resolves aliases using the schema at each position. Closed-object
+checks also descend into arrays in `anyOf`, `oneOf`, and `allOf` branches.
+
+Use `tuple_schema([])` for a fixed array that must be empty. To remove positional
+constraints from an existing array, call `set_prefix_items([])`. This preserves
+the `items` schema, which then applies to every element.
+
+When several `anyOf` or `oneOf` branches describe objects or arrays, the decoder
+uses the first branch that passes closed-object checks to resolve aliases.
+For example, if only the second array branch accepts the first row, its aliases
+apply to every row. Use distinct required keys to distinguish branches.
+The decoder also resolves aliases declared in `properties` beside a branch
+keyword such as `allOf`.
+These checks do not enforce every JSON Schema constraint or `oneOf` exclusivity.
+
+An open object can require a key such as `id` without listing it in
+`properties`. Supply that key by its exact name. Declare a property schema
+when the key needs an alias.
+
 Tool input schemas must describe a top-level object. Output schemas may
 describe any JSON value. Use `McpInput::unsupported()` for a coarse shape
 that should not advertise model input and `McpInput::any()` or `McpAny`
-only for intentionally arbitrary JSON.
+only for intentionally arbitrary JSON. A newtype wrapping `McpAny` still
+accepts explicit JSON null when its doc comment adds a schema description.
 
 ## Decode untyped calls strictly
 

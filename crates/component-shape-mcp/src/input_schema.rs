@@ -65,43 +65,49 @@ pub fn apply_validation_schema_metadata(
 }
 
 /// Reflect supported literal validation parameters into a JSON Schema object.
+/// Length, nonempty and range hints preserve stricter bounds in any order.
+/// Inclusive and exclusive range keywords apply together.
 pub fn apply_validation_schema_hints(object: &mut Map<String, Value>, rules: &[McpValidationRule]) {
     for rule in rules {
         match rule.validator() {
-            "LenValidation" => apply_len_validation_schema_hint(*rule, object),
+            "LenValidation" => {
+                let bound = |name| {
+                    rule.params()
+                        .iter()
+                        .find(|param| param.name() == name)
+                        .and_then(|param| param.literal_value())
+                        .and_then(literal_to_u64)
+                };
+                apply_length_bounds(object, bound("min"), bound("max"));
+            },
             "RangeValidation" => apply_range_validation_schema_hint(*rule, object),
-            "NonEmptyValidation" => apply_non_empty_validation_schema_hint(object),
+            "NonEmptyValidation" => apply_length_bounds(object, Some(1), None),
             _ => {},
         }
     }
 }
 
-fn apply_len_validation_schema_hint(rule: McpValidationRule, object: &mut Map<String, Value>) {
-    let Some(schema_type) = primary_schema_type(object) else {
-        return;
-    };
-    let (min_keyword, max_keyword) = match schema_type {
-        "string" => ("minLength", "maxLength"),
-        "array" => ("minItems", "maxItems"),
+fn apply_length_bounds(object: &mut Map<String, Value>, min: Option<u64>, max: Option<u64>) {
+    let (min_key, max_key) = match primary_schema_type(object) {
+        Some("string") => ("minLength", "maxLength"),
+        Some("array") => ("minItems", "maxItems"),
         _ => return,
     };
-    if let Some(min) = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "min")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_u64)
+    if let Some(min) = min
+        && object
+            .get(min_key)
+            .and_then(Value::as_u64)
+            .is_none_or(|old| min > old)
     {
-        object.insert(min_keyword.to_string(), Value::Number(min.into()));
+        object.insert(min_key.to_string(), Value::from(min));
     }
-    if let Some(max) = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "max")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_u64)
+    if let Some(max) = max
+        && object
+            .get(max_key)
+            .and_then(Value::as_u64)
+            .is_none_or(|old| max < old)
     {
-        object.insert(max_keyword.to_string(), Value::Number(max.into()));
+        object.insert(max_key.to_string(), Value::from(max));
     }
 }
 
@@ -109,64 +115,51 @@ fn apply_range_validation_schema_hint(rule: McpValidationRule, object: &mut Map<
     if !matches!(primary_schema_type(object), Some("integer" | "number")) {
         return;
     }
-    let exclusive_min = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "exclusive_min")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_bool)
-        .unwrap_or(false);
-    let exclusive_max = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "exclusive_max")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_bool)
-        .unwrap_or(false);
-    if let Some(min) = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "min")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_number_value)
-    {
-        let keyword = if exclusive_min {
-            "exclusiveMinimum"
-        } else {
-            "minimum"
+    let literal = |name| {
+        rule.params()
+            .iter()
+            .find(|p| p.name() == name)
+            .and_then(|p| p.literal_value())
+    };
+    for (name, flag, inclusive, exclusive, stronger) in [
+        (
+            "min",
+            "exclusive_min",
+            "minimum",
+            "exclusiveMinimum",
+            std::cmp::Ordering::Greater,
+        ),
+        (
+            "max",
+            "exclusive_max",
+            "maximum",
+            "exclusiveMaximum",
+            std::cmp::Ordering::Less,
+        ),
+    ] {
+        let Some(bound) = literal(name).and_then(literal_to_number_value) else {
+            continue;
         };
-        object.insert(keyword.to_string(), min);
-    }
-    if let Some(max) = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "max")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_number_value)
-    {
-        let keyword = if exclusive_max {
-            "exclusiveMaximum"
+        let keyword = if literal(flag).and_then(literal_to_bool) == Some(true) {
+            exclusive
         } else {
-            "maximum"
+            inclusive
         };
-        object.insert(keyword.to_string(), max);
+        if let Some(current) = object.get(keyword).and_then(number_order_key)
+            && number_order_key(&bound).and_then(|key| key.partial_cmp(&current)) != Some(stronger)
+        {
+            continue;
+        }
+        object.insert(keyword.to_string(), bound);
     }
 }
 
-fn apply_non_empty_validation_schema_hint(object: &mut Map<String, Value>) {
-    match primary_schema_type(object) {
-        Some("string") => {
-            object
-                .entry("minLength")
-                .or_insert(Value::Number(1_u64.into()));
-        },
-        Some("array") => {
-            object
-                .entry("minItems")
-                .or_insert(Value::Number(1_u64.into()));
-        },
-        _ => {},
-    }
+// Binary64 can round distinct integers above 2^53 to the same value. Break
+// those ties using the exact integer, including for mixed integer/float bounds.
+fn number_order_key(value: &Value) -> Option<(f64, i128)> {
+    let number = value.as_number()?;
+    let float = number.as_f64()?;
+    Some((float, number.as_i128().unwrap_or(float as i128)))
 }
 
 fn primary_schema_type(object: &Map<String, Value>) -> Option<&str> {
@@ -241,6 +234,9 @@ pub fn nullable_schema(schema: McpSchema) -> McpSchema {
     McpSchema::any_of([schema, McpSchema::null()])
 }
 
+/// Checks whether a typed input schema allows an explicit JSON null.
+/// Adding annotations such as a description or default to an unconstrained
+/// schema leaves it unconstrained.
 pub fn schema_allows_null(schema: &McpSchema) -> bool {
     value_schema_allows_null(schema.as_value())
 }
@@ -248,7 +244,6 @@ pub fn schema_allows_null(schema: &McpSchema) -> bool {
 pub(crate) fn value_schema_allows_null(schema: &Value) -> bool {
     match schema {
         Value::Bool(value) => *value,
-        Value::Object(object) if object.is_empty() => true,
         Value::Object(object) => {
             object.get("type").is_some_and(type_allows_null)
                 || object.get("const").is_some_and(Value::is_null)
@@ -268,6 +263,19 @@ pub(crate) fn value_schema_allows_null(schema: &Value) -> bool {
                     .get("allOf")
                     .and_then(Value::as_array)
                     .is_some_and(|schemas| schemas.iter().all(value_schema_allows_null))
+                || object.keys().all(|key| {
+                    matches!(
+                        key.as_str(),
+                        "title"
+                            | "description"
+                            | "default"
+                            | "examples"
+                            | "deprecated"
+                            | "readOnly"
+                            | "writeOnly"
+                            | "$comment"
+                    ) || key.starts_with("x-")
+                })
         },
         _ => false,
     }

@@ -46,6 +46,11 @@ arguments for metadata comparisons. It does not resolve a path to a Rust type.
 Keep errors attached to the caller's syntax and propagate them through the
 macro's diagnostic path instead of replacing invalid input with a default shape.
 
+When generating `use` statements from caller input, propagate
+`imports.try_to_token_stream()?` from an `imports::ImportSet`. This reports
+invalid parent paths, item names, and rename aliases. Use `to_token_stream()`
+only for known-good imports.
+
 The [API reference](https://docs.rs/component-shape-codegen/) covers imports,
 assertion tokens, MCP metadata, and span helpers. For framework-neutral metadata
 contracts, see [Framework-neutral shapes](framework-neutral-shapes.md).

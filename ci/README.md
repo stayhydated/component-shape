@@ -1,10 +1,10 @@
 # CI consumer checks
 
 Run `just quality` for non-mutating repository checks and
-`.github/scripts/check-features.sh` for the isolated consumer checks. CI uses
+`just test-features` for the isolated consumer checks. CI uses
 project-maintained rumdl, typos and cargo-deny Actions, checksum-verified Taplo
 and ShellCheck installation, and the official actionlint image. Local checks
-use the same pinned tool versions specified in the workflow. CI selects Rust 1.100.0, matching the repository's local toolchain file.
+use the same pinned tool versions specified in the workflow. CI selects Rust 1.100.1, matching the repository's local toolchain file.
 
 `feature-consumer` declares its own workspace and lockfile. Each feature case
 runs separately with `--no-default-features --locked`, so workspace tests and
@@ -21,13 +21,12 @@ checks do not replace the existing workspace tests or their doctests. Dependabot
 includes both workspaces in its monthly grouped Cargo updates, preserving the
 existing major-only policy.
 
-The site job uses Dioxus CLI 0.7.10, matching the existing deployment workflow
+The site job uses Dioxus CLI 0.7.12, matching the existing deployment workflow
 through the pinned shared helper, and invokes the existing book, llms.txt and
-static-site generators. Locked metadata is checked before the build, and
-changes to tracked Cargo lockfiles fail the final drift check. The pinned
-helper does not expose a way to pass `--locked` into nested Dioxus commands, so
-the preflight and drift checks cover that limitation. The job uses read-only
-repository permissions and uploads no deployment artifacts.
+static-site generators. CI checks locked metadata before the build. The shared
+helper runs `dx build --package web --locked` with the site's build options.
+The final drift check fails if tracked Cargo lockfiles changed. The job uses
+read-only repository permissions and uploads no deployment artifacts.
 
 The dependency gate checks advisories and sources. Its Git allowlist mirrors
 the existing lockfile; it contains no advisory ignores or new license policy.

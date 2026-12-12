@@ -9,7 +9,7 @@ components once and share their metadata with frameworks, code generators, and
 Model Context Protocol (MCP) integrations.
 
 Requires Rust 1.100 or newer across the published crates. The GPUI integration
-uses GPUI Kit 0.12.0. MCP transport uses RMCP 3.12.
+uses GPUI Kit 0.12.0. MCP transport uses RMCP 3.13.
 
 ## Crates
 

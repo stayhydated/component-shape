@@ -380,3 +380,85 @@ fn runtime_icon_metadata_and_untyped_validation_rules_are_exercised() {
     crate::apply_validation_schema_hints(&mut schema, &[len]);
     assert!(schema.is_empty());
 }
+
+#[test]
+fn length_hints_keep_the_strongest_bounds_in_either_order() {
+    let rule = |name, params| {
+        McpValidationRule::new(
+            McpValidationScope::Field,
+            name,
+            name,
+            None,
+            McpValidationTypeArgMode::None,
+            params,
+        )
+    };
+    const LOOSE: &[McpValidationParam] = &[
+        McpValidationParam::literal("min", "0"),
+        McpValidationParam::literal("max", "10"),
+    ];
+    const TIGHT: &[McpValidationParam] = &[
+        McpValidationParam::literal("min", "2"),
+        McpValidationParam::literal("max", "4"),
+    ];
+    let loose = rule("LenValidation", LOOSE);
+    let tight = rule("LenValidation", TIGHT);
+    let nonempty = rule("NonEmptyValidation", &[]);
+    for rules in [[tight, loose], [loose, tight]] {
+        let mut array = <[u32; 3]>::json_schema();
+        crate::apply_validation_schema_hints(array.as_object_mut().unwrap(), &rules);
+        assert_eq!(array["minItems"], 3);
+        assert_eq!(array["maxItems"], 3);
+        let mut text = crate::McpSchema::string();
+        crate::apply_validation_schema_hints(text.as_object_mut().unwrap(), &rules);
+        assert_eq!(text["minLength"], 2);
+        assert_eq!(text["maxLength"], 4);
+    }
+    for rules in [[loose, nonempty], [nonempty, loose]] {
+        let mut array = Vec::<u32>::json_schema();
+        crate::apply_validation_schema_hints(array.as_object_mut().unwrap(), &rules);
+        assert_eq!(array["minItems"], 1);
+    }
+}
+
+#[test]
+fn range_hints_keep_stricter_numeric_bounds() {
+    let rule = |params| {
+        McpValidationRule::new(
+            McpValidationScope::Field,
+            "RangeValidation",
+            "RangeValidation",
+            None,
+            McpValidationTypeArgMode::None,
+            params,
+        )
+    };
+    const LOOSE: &[McpValidationParam] = &[
+        McpValidationParam::literal("min", "-10"),
+        McpValidationParam::literal("max", "10.5"),
+    ];
+    const TIGHT: &[McpValidationParam] = &[
+        McpValidationParam::literal("min", "-1.5"),
+        McpValidationParam::literal("max", "5"),
+    ];
+    const EXCLUSIVE: &[McpValidationParam] = &[
+        McpValidationParam::literal("min", "9007199254740992.0"),
+        McpValidationParam::literal("max", "18446744073709551614"),
+        McpValidationParam::literal("exclusive_min", "true"),
+        McpValidationParam::literal("exclusive_max", "true"),
+    ];
+
+    for rules in [[rule(LOOSE), rule(TIGHT)], [rule(TIGHT), rule(LOOSE)]] {
+        let mut schema = json!({"type":"number", "minimum": 0});
+        crate::apply_validation_schema_hints(schema.as_object_mut().unwrap(), &rules);
+        assert_eq!(schema["minimum"], 0);
+        assert_eq!(schema["maximum"], 5);
+    }
+
+    let mut schema = json!({
+        "type": "integer", "exclusiveMinimum": 9007199254740993_u64, "exclusiveMaximum": u64::MAX
+    });
+    crate::apply_validation_schema_hints(schema.as_object_mut().unwrap(), &[rule(EXCLUSIVE)]);
+    assert_eq!(schema["exclusiveMinimum"], 9007199254740993_u64);
+    assert_eq!(schema["exclusiveMaximum"], u64::MAX - 1);
+}

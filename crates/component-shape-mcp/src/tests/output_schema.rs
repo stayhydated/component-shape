@@ -236,6 +236,7 @@ fn malformed_output_schemas_fail_before_registration() {
         json!({"type": "not-a-type"}),
         json!({"properties": {"value": 42}}),
         json!({"required": "value"}),
+        json!({"prefixItems": []}),
         json!({"minimum": "zero"}),
         json!({"pattern": "["}),
         json!({"$schema": 42}),
@@ -435,5 +436,34 @@ fn output_formats_and_mcp_extensions_are_annotations_not_normalization() {
                 .is_error,
             Some(true)
         );
+    }
+}
+
+#[test]
+fn empty_tuple_outputs_accept_only_empty_arrays() {
+    let definition = crate::tool_definition(
+        "empty",
+        None,
+        None,
+        crate::McpSchema::object(),
+        Some(crate::tuple_schema([])),
+    )
+    .expect("an empty tuple should be a valid output schema");
+    let mut registry = crate::McpToolRegistry::new();
+    registry
+        .add_tool_async(definition, |call| async move {
+            crate::tool_structured_result(call.arguments()["value"].clone())
+        })
+        .unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    for (value, is_error) in [(json!([]), false), (json!([1]), true), (json!({}), true)] {
+        let arguments = Some(json!({"value": value}));
+        let direct = registry.call_tool("empty", arguments.clone());
+        let asynchronous = runtime.block_on(registry.call_tool_async("empty", arguments));
+        assert_eq!(direct.is_error, Some(is_error), "{value}");
+        assert_eq!(asynchronous.is_error, direct.is_error);
+        assert_eq!(asynchronous.structured_content, direct.structured_content);
     }
 }

@@ -88,6 +88,10 @@ Use `koruma_validation_error(&error)` to convert an error or `validate_koruma`
 after constructing an untyped input. Failed custom errors that enumerate no issues
 still return a form-level failure. Static schema rule descriptors and hints
 describe constraints to clients; domain validation executes the Koruma rules.
+When combining length, nonempty, and range hints, the schema retains the
+greatest minimum and the smallest maximum for each keyword. Inclusive and
+exclusive numeric bounds apply together. A loose length rule preserves the
+exact length of a fixed-size Rust array.
 
 ## Add metadata
 

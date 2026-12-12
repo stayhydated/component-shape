@@ -26,7 +26,10 @@ under `book/src`.
 - Use `McpToolValue` when a value needs paired schema and strict decoding.
 - Use `McpToolInput` for a named top-level argument struct.
 - Use `McpRange<T>` for typed minimum/maximum objects.
-- Use `McpAny` only for intentionally unconstrained JSON.
+- Use `McpAny` only for intentionally unconstrained JSON. A description on a
+  newtype wrapping `McpAny` still permits explicit null.
+- Use `tuple_schema([])` for an empty array. Calling `set_prefix_items([])`
+  clears positional schemas and keeps the existing `items` constraint.
 
 The default crate features include the derives.
 
@@ -63,10 +66,28 @@ fn main() -> Result<(), component_shape_mcp::McpToolError> {
 }
 ```
 
-Follow serde deserialize names, aliases, skips, and defaults. The derives
-reject `#[serde(flatten)]`; use explicit nested fields or a custom schema and
+Follow serde deserialize names, aliases, skips, and defaults. Test omission and
+explicit null separately for optional `Option<T>` fields. Only omission uses
+the field default. When the struct uses `#[serde(default = "path")]`, compare
+omitted and skipped fields against Serde. Field defaults take precedence.
+For top-level `McpToolInput`, bare `#[serde(default)]` defaults each field
+independently. Use `#[serde(default = "Query::default")]` to invoke the struct's
+`Default` implementation. Qualified paths such as `<Query as Default>::default`
+also work. For a generic field, check the field type implements `Default` when
+the decoder calls `Default::default()`. Use Serde attributes for nested value
+defaults.
+
+The derives reject `#[serde(flatten)]`; use explicit nested fields or a custom schema and
 decoder. Use `#[mcp(crate = facade::mcp)]` only for a renamed dependency or
 ambiguous facades.
+
+For mixed arrays, use `prefixItems` for fixed positions and `items` for the
+remaining elements. Test aliases at the boundary. For open objects, use exact
+names for required keys that have no schema in `properties`.
+Distinguish `anyOf` and `oneOf` object branches with required keys. Test shared
+aliases against each branch because the first branch that passes closed-object
+checks determines how the decoder resolves them.
+Test aliases in sibling `properties` alongside aliases within `allOf` branches.
 
 For an untyped handler, convert `McpToolCall` with `into_arguments()`,
 consume fields through the typed `take_*` helpers, and call `finish()?` to
@@ -87,6 +108,8 @@ to preserve canonical issue scope, source field, label, index, validator, and
 typed runtime parameters. A failed error with no issues still fails at form scope.
 Keep static schema descriptors as descriptive metadata; runtime rules execute
 through Koruma. Shared core metadata remains independent of protocol and GPUI.
+Use `apply_validation_schema_hints` to combine length, nonempty, and range rules.
+The strictest bounds for each keyword apply regardless of rule order.
 
 ## Enforce schema and result rules
 

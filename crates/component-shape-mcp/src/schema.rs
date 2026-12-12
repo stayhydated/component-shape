@@ -241,6 +241,7 @@ impl McpSchema {
         self
     }
 
+    /// Sets positional item schemas. An empty iterator clears the prefix.
     pub fn with_prefix_items<I>(mut self, item_schemas: I) -> Self
     where
         I: IntoIterator<Item = McpSchema>,
@@ -329,19 +330,24 @@ impl McpSchema {
         self.set_extension("items", item_schema.into_value());
     }
 
+    /// Replaces the positional schemas without changing the trailing `items` schema.
+    /// An empty iterator removes `prefixItems`, which must be nonempty when present.
     pub fn set_prefix_items<I>(&mut self, item_schemas: I)
     where
         I: IntoIterator<Item = McpSchema>,
     {
-        self.set_extension(
-            "prefixItems",
-            Value::Array(
-                item_schemas
-                    .into_iter()
-                    .map(McpSchema::into_value)
-                    .collect(),
-            ),
-        );
+        let Some(object) = self.as_object_mut() else {
+            return;
+        };
+        let items: Vec<_> = item_schemas
+            .into_iter()
+            .map(McpSchema::into_value)
+            .collect();
+        if items.is_empty() {
+            object.remove("prefixItems");
+        } else {
+            object.insert("prefixItems".to_string(), Value::Array(items));
+        }
     }
 
     pub fn set_properties(&mut self, properties: McpSchemaProperties) {
@@ -510,6 +516,14 @@ impl McpJsonSchema for Value {
 /// [`McpToolValue`]. The derive also implements [`McpJsonSchema`] for the input
 /// struct, so object-shaped tool inputs can be reused as nested field or filter
 /// values.
+///
+/// An optional `Option<T>` field uses its declared field default only when
+/// omitted. An explicit JSON null decodes to `None`, including through aliases.
+/// A container-level `#[serde(default = "path")]` supplies initial values for
+/// omitted and skipped fields. Explicit field defaults take precedence.
+/// Bare `#[serde(default)]` defaults each field independently for compatibility
+/// with inputs that do not implement [`Default`]. To call the struct's own
+/// implementation, use an explicit path such as `#[serde(default = "Query::default")]`.
 pub trait McpToolInput: Sized {
     /// Returns the input object's JSON Schema.
     fn input_schema() -> McpSchema;
@@ -588,7 +602,17 @@ impl<Input> std::ops::Deref for McpTypedTool<Input> {
 /// both JSON Schema metadata and strict serde-based decoding. Any type that
 /// implements [`McpJsonSchema`] and [`serde::de::DeserializeOwned`] gets the
 /// default implementation; JSON null is accepted only when the generated schema
-/// allows null.
+/// allows null. Use Serde field defaults for nested values.
+///
+/// Closed-object checks descend into arrays under `anyOf`, `oneOf`, and
+/// `allOf`. Both these checks and alias decoding use `prefixItems` by position
+/// and `items` for the remaining elements. Open objects can require keys
+/// without declaring a property schema for each one.
+/// When multiple object or array branches of `anyOf` or `oneOf` match the
+/// input shape, alias decoding uses the first branch that passes closed-object
+/// checks. The decoder also resolves aliases in `properties` alongside
+/// composite keywords such as `allOf`. These checks do not enforce full JSON
+/// Schema exclusivity.
 pub trait McpToolValue: Sized {
     /// Returns the schema used for this value inside an MCP argument object.
     fn tool_value_schema() -> McpSchema;
@@ -902,7 +926,7 @@ pub fn unique_array_schema(item_schema: McpSchema) -> McpSchema {
     array_schema(item_schema).with_unique_items(true)
 }
 
-/// Build a fixed-length tuple schema.
+/// Build a fixed-length tuple schema. An empty iterator describes only `[]`.
 pub fn tuple_schema<I>(item_schemas: I) -> McpSchema
 where
     I: IntoIterator<Item = McpSchema>,

@@ -261,7 +261,7 @@ pub(crate) fn validate_value_against_closed_schema(
     schema: &Value,
     value: &Value,
 ) -> Result<(), McpToolError> {
-    if value.is_null() {
+    if !value.is_object() && !value.is_array() {
         return Ok(());
     }
 
@@ -269,30 +269,23 @@ pub(crate) fn validate_value_against_closed_schema(
         return Ok(());
     };
 
+    for keyword in ["anyOf", "oneOf"] {
+        if let Some(schemas) = schema.get(keyword).and_then(Value::as_array) {
+            validate_value_against_any_closed_schema(field, schemas, value)?;
+        }
+    }
+    if let Some(schemas) = schema.get("allOf").and_then(Value::as_array) {
+        for schema in applicable_closed_schemas(schemas, value) {
+            validate_value_against_closed_schema(field, schema, value)?;
+        }
+    }
+
     if let Some(object_value) = value.as_object() {
-        if let Some(schemas) = schema.get("anyOf").and_then(Value::as_array) {
-            validate_value_against_any_closed_schema(field, schemas, value)?;
-        }
-        if let Some(schemas) = schema.get("oneOf").and_then(Value::as_array) {
-            validate_value_against_any_closed_schema(field, schemas, value)?;
-        }
-        if let Some(schemas) = schema.get("allOf").and_then(Value::as_array) {
-            for schema in applicable_closed_schemas(schemas, value) {
-                validate_value_against_closed_schema(field, schema, value)?;
-            }
-        }
         validate_closed_object_fields(field, schema, object_value)?;
     } else if let Some(array_value) = value.as_array() {
-        if let Some(schemas) = schema.get("anyOf").and_then(Value::as_array) {
-            validate_value_against_any_closed_schema(field, schemas, value)?;
-        }
-        if let Some(items) = schema.get("items") {
-            for (index, item) in array_value.iter().enumerate() {
-                validate_value_against_closed_schema(&format!("{field}[{index}]"), items, item)?;
-            }
-        }
-        if let Some(items) = schema.get("prefixItems").and_then(Value::as_array) {
-            for (index, (schema, item)) in items.iter().zip(array_value).enumerate() {
+        let item_schema = array_item_schema(schema);
+        for (index, item) in array_value.iter().enumerate() {
+            if let Some(schema) = item_schema(index) {
                 validate_value_against_closed_schema(&format!("{field}[{index}]"), schema, item)?;
             }
         }
@@ -363,13 +356,8 @@ pub(crate) fn type_includes(schema: &Map<String, Value>, expected: &str) -> bool
     }
 }
 
-fn validate_closed_object_fields(
-    field: &str,
-    schema: &Map<String, Value>,
-    value: &Map<String, Value>,
-) -> Result<(), McpToolError> {
+fn property_wire_names(properties: Option<&Map<String, Value>>) -> BTreeMap<&str, &str> {
     let mut wire_names = BTreeMap::new();
-    let properties = schema.get("properties").and_then(Value::as_object);
     if let Some(properties) = properties {
         for (property, property_schema) in properties {
             wire_names.insert(property.as_str(), property.as_str());
@@ -383,18 +371,25 @@ fn validate_closed_object_fields(
             }
         }
     }
+    wire_names
+}
+
+fn validate_closed_object_fields(
+    field: &str,
+    schema: &Map<String, Value>,
+    value: &Map<String, Value>,
+) -> Result<(), McpToolError> {
+    let properties = schema.get("properties").and_then(Value::as_object);
+    let wire_names = property_wire_names(properties);
 
     if let Some(required) = schema.get("required").and_then(Value::as_array) {
         for required in required.iter().filter_map(Value::as_str) {
-            let present = if wire_names.is_empty() {
-                value.contains_key(required)
-            } else {
-                value.keys().any(|name| {
+            let present = value.contains_key(required)
+                || value.keys().any(|name| {
                     wire_names
                         .get(name.as_str())
                         .is_some_and(|property| *property == required)
-                })
-            };
+                });
             if !present {
                 return Err(McpToolError::MissingField {
                     field: nested_field_name(field, required),
@@ -461,45 +456,48 @@ fn nested_field_name(parent: &str, child: &str) -> String {
 }
 
 pub(crate) fn normalize_value_against_schema(schema: &Value, value: Value) -> Value {
-    if schema_has_composite_keywords(schema) {
-        return normalize_with_composite_schema(schema, value);
-    }
-
     let Value::Object(schema) = schema else {
         return value;
     };
 
+    // Choose branches against the original wire names, then apply the sibling
+    // schema keywords that closed-object validation also checked.
+    let value = normalize_with_composite_schema(schema, value);
     match value {
-        Value::Object(value) => normalize_object_value_against_schema(schema, value),
-        Value::Array(value) => normalize_array_value_against_schema(schema, value),
+        Value::Object(value)
+            if schema.contains_key("properties")
+                || additional_properties_schema(schema).is_some() =>
+        {
+            normalize_object_value_against_schema(schema, value)
+        },
+        Value::Array(value)
+            if schema.contains_key("prefixItems") || schema.contains_key("items") =>
+        {
+            normalize_array_value_against_schema(schema, value)
+        },
         Value::String(value) => normalize_string_value_against_schema(schema, value),
         value => value,
     }
 }
 
-fn schema_has_composite_keywords(schema: &Value) -> bool {
-    let Value::Object(schema) = schema else {
-        return false;
-    };
-    schema.contains_key("anyOf") || schema.contains_key("oneOf") || schema.contains_key("allOf")
-}
-
-fn normalize_with_composite_schema(schema: &Value, value: Value) -> Value {
-    let Value::Object(schema) = schema else {
-        return value;
-    };
-
+fn normalize_with_composite_schema(schema: &Map<String, Value>, value: Value) -> Value {
     for keyword in ["anyOf", "oneOf"] {
         let Some(schemas) = schema.get(keyword).and_then(Value::as_array) else {
             continue;
         };
-        let Some(schema) = schemas
+        let mut candidates = schemas
             .iter()
-            .find(|schema| schema_applies_to_value_for_normalization(schema, &value))
-        else {
-            continue;
-        };
-        return normalize_value_against_schema(schema, value);
+            .filter(|schema| schema_applies_to_value_for_normalization(schema, &value))
+            .peekable();
+        while let Some(candidate) = candidates.next() {
+            // Validation already accepted a branch. Only disambiguate competing
+            // shapes, so nullable containers avoid a second recursive walk.
+            if candidates.peek().is_none()
+                || validate_value_against_closed_schema("", candidate, &value).is_ok()
+            {
+                return normalize_value_against_schema(candidate, value);
+            }
+        }
     }
 
     let Some(schemas) = schema.get("allOf").and_then(Value::as_array) else {
@@ -556,21 +554,8 @@ fn normalize_object_value_against_schema(
     schema: &Map<String, Value>,
     value: Map<String, Value>,
 ) -> Value {
-    let mut wire_names = BTreeMap::new();
     let properties = schema.get("properties").and_then(Value::as_object);
-    if let Some(properties) = properties {
-        for (property, property_schema) in properties {
-            wire_names.insert(property.as_str(), property.as_str());
-            if let Some(aliases) = property_schema
-                .get("x-mcpAliases")
-                .and_then(Value::as_array)
-            {
-                for alias in aliases.iter().filter_map(Value::as_str) {
-                    wire_names.insert(alias, property.as_str());
-                }
-            }
-        }
-    }
+    let wire_names = property_wire_names(properties);
 
     let additional_schema = additional_properties_schema(schema);
     let mut normalized = Map::new();
@@ -600,25 +585,20 @@ fn normalize_object_value_against_schema(
     Value::Object(normalized)
 }
 
+// Both decoding passes must use the same schema at each index.
+fn array_item_schema<'a>(schema: &'a Map<String, Value>) -> impl Fn(usize) -> Option<&'a Value> {
+    let prefix = schema.get("prefixItems").and_then(Value::as_array);
+    let items = schema.get("items");
+    move |index| prefix.and_then(|schemas| schemas.get(index)).or(items)
+}
+
 fn normalize_array_value_against_schema(schema: &Map<String, Value>, value: Vec<Value>) -> Value {
-    if let Some(items) = schema.get("items") {
-        return Value::Array(
-            value
-                .into_iter()
-                .map(|item| normalize_value_against_schema(items, item))
-                .collect(),
-        );
-    }
-
-    let Some(prefix_items) = schema.get("prefixItems").and_then(Value::as_array) else {
-        return Value::Array(value);
-    };
-
+    let item_schema = array_item_schema(schema);
     Value::Array(
         value
             .into_iter()
             .enumerate()
-            .map(|(index, item)| match prefix_items.get(index) {
+            .map(|(index, item)| match item_schema(index) {
                 Some(schema) => normalize_value_against_schema(schema, item),
                 None => item,
             })
