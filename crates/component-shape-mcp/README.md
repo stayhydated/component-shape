@@ -30,7 +30,7 @@ Requires Rust 1.100 or newer. The transport uses RMCP 3.13.
   Aliases in `properties` alongside `allOf` also apply.
 - Register typed handlers, or execute Koruma rules before dispatch with
   `add_koruma_tool` and `add_koruma_tool_async`.
-  Length hints preserve stricter string and array bounds.
+  Length and range hints preserve stricter string, array, and numeric bounds.
 - Validate successful structured output against compiled schemas with bundled
   references and no external retrieval. Formats remain annotations.
 - Compose tools, resources, and prompts through `McpServer`; serve stdio at the

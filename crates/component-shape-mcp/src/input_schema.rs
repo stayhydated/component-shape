@@ -65,7 +65,8 @@ pub fn apply_validation_schema_metadata(
 }
 
 /// Reflect supported literal validation parameters into a JSON Schema object.
-/// Length and nonempty hints tighten existing string and array bounds in any order.
+/// Length, nonempty and range hints preserve stricter bounds in any order.
+/// Inclusive and exclusive range keywords apply together.
 pub fn apply_validation_schema_hints(object: &mut Map<String, Value>, rules: &[McpValidationRule]) {
     for rule in rules {
         match rule.validator() {
@@ -114,48 +115,51 @@ fn apply_range_validation_schema_hint(rule: McpValidationRule, object: &mut Map<
     if !matches!(primary_schema_type(object), Some("integer" | "number")) {
         return;
     }
-    let exclusive_min = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "exclusive_min")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_bool)
-        .unwrap_or(false);
-    let exclusive_max = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "exclusive_max")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_bool)
-        .unwrap_or(false);
-    if let Some(min) = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "min")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_number_value)
-    {
-        let keyword = if exclusive_min {
-            "exclusiveMinimum"
-        } else {
-            "minimum"
+    let literal = |name| {
+        rule.params()
+            .iter()
+            .find(|p| p.name() == name)
+            .and_then(|p| p.literal_value())
+    };
+    for (name, flag, inclusive, exclusive, stronger) in [
+        (
+            "min",
+            "exclusive_min",
+            "minimum",
+            "exclusiveMinimum",
+            std::cmp::Ordering::Greater,
+        ),
+        (
+            "max",
+            "exclusive_max",
+            "maximum",
+            "exclusiveMaximum",
+            std::cmp::Ordering::Less,
+        ),
+    ] {
+        let Some(bound) = literal(name).and_then(literal_to_number_value) else {
+            continue;
         };
-        object.insert(keyword.to_string(), min);
-    }
-    if let Some(max) = rule
-        .params()
-        .iter()
-        .find(|param| param.name() == "max")
-        .and_then(|param| param.literal_value())
-        .and_then(literal_to_number_value)
-    {
-        let keyword = if exclusive_max {
-            "exclusiveMaximum"
+        let keyword = if literal(flag).and_then(literal_to_bool) == Some(true) {
+            exclusive
         } else {
-            "maximum"
+            inclusive
         };
-        object.insert(keyword.to_string(), max);
+        if let Some(current) = object.get(keyword).and_then(number_order_key)
+            && number_order_key(&bound).and_then(|key| key.partial_cmp(&current)) != Some(stronger)
+        {
+            continue;
+        }
+        object.insert(keyword.to_string(), bound);
     }
+}
+
+// Binary64 can round distinct integers above 2^53 to the same value. Break
+// those ties using the exact integer, including for mixed integer/float bounds.
+fn number_order_key(value: &Value) -> Option<(f64, i128)> {
+    let number = value.as_number()?;
+    let float = number.as_f64()?;
+    Some((float, number.as_i128().unwrap_or(float as i128)))
 }
 
 fn primary_schema_type(object: &Map<String, Value>) -> Option<&str> {
