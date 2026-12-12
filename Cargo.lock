@@ -674,9 +674,9 @@ dependencies = [
 
 [[package]]
 name = "attribute-dsl"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f16e543fba9f00007b0904c54789e971688b5879c9ee83e473b8d786c0ad0dc"
+checksum = "ec3899bceb03873afb9ed973c460890269cbe56f0ebf242afd667d16648eb74d"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1416,7 +1416,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "derive_more",
  "heck 0.5.0",
@@ -1427,7 +1427,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-codegen"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "attribute-dsl",
  "component-shape",
@@ -1438,7 +1438,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-gpui"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "component-shape",
  "component-shape-gpui-macros",
@@ -1448,7 +1448,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-gpui-macros"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "component-shape",
  "component-shape-codegen",
@@ -1461,7 +1461,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-mcp"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "component-shape",
  "component-shape-mcp-macros",
@@ -1483,7 +1483,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-mcp-macros"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -2959,9 +2959,9 @@ dependencies = [
 
 [[package]]
 name = "es-fluent-build"
-version = "0.22.0"
+version = "0.23.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "751eaa2a110c231d05f2782bd74ed6305f744bf3ebcf4a4cb24a8f96f0efa9e4"
+checksum = "6256bbf8cafe75920b97466dad89b5aa4183bc29b0445f71a26446d0cba10550"
 dependencies = [
  "blake3",
  "es-fluent-shared",
@@ -2972,9 +2972,9 @@ dependencies = [
 
 [[package]]
 name = "es-fluent-shared"
-version = "0.22.0"
+version = "0.23.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a9a9af614ef7fbce38e82d8efdfe1765b112c240cde21c740b1abade4cda63c"
+checksum = "cfd8766bf5591af70a1ff8787930169e2c72ebf3680cbdaa607525794701a6e3"
 dependencies = [
  "anyhow",
  "camino",
@@ -2996,9 +2996,9 @@ dependencies = [
 
 [[package]]
 name = "es-fluent-toml"
-version = "0.22.0"
+version = "0.23.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0b0c49f84db75baa872204b1ced5f8b81bc427958e1915d2823d530140b19f7"
+checksum = "ba6b4d034c3a0af5620fb478c401d23e00d3af9ff5ff9a49090b624c44d0e18c"
 dependencies = [
  "bon",
  "es-fluent-shared",
@@ -5605,9 +5605,9 @@ checksum = "a4933f3f57a8e9d9da04db23fb153356ecaf00cbd14aee46279c33dc80925c37"
 
 [[package]]
 name = "koruma"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1bb3c605d45a960b8c12cc4be22e3ca21b51be0149fdf0229201590a862529df"
+checksum = "7017fc26c0c1cad1af19c5aaa8aaf21a99a38b2e901c97cd381085763f2e3ccb"
 dependencies = [
  "koruma-core",
  "koruma-derive",
@@ -5615,9 +5615,9 @@ dependencies = [
 
 [[package]]
 name = "koruma-collection"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73f051f66741397f25d87ab9e04be1198e79442fb0cc6350a6564810deb65001"
+checksum = "9d7ce42a4e8fd5d7436d49481ad2aa0f021d771d7c05cbb07f6390e2f0c29ded"
 dependencies = [
  "es-fluent-build",
  "koruma",
@@ -5625,15 +5625,15 @@ dependencies = [
 
 [[package]]
 name = "koruma-core"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a7ef575b9cc36503c96ef250079b2f1d06d99842d15e36f46014ba0c56a8f5d"
+checksum = "f25f3cef60fad03370ab994b75d6eff92c73e611ab8144581f11a789f3a615e3"
 
 [[package]]
 name = "koruma-derive"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85a31719f1cfb99e98020d9d26b2b2b09de892a457fd65856ef644eb126dfcec"
+checksum = "35ae97c73cfa9b1a50667d62353e9034ee2d4889e15e08069d52e5e9c69d34d3"
 dependencies = [
  "heck 0.5.0",
  "koruma-derive-core",
@@ -5645,9 +5645,9 @@ dependencies = [
 
 [[package]]
 name = "koruma-derive-core"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b3e3c6e7b53bc6215274bcd0ab04f0a6ed6113fc12462c1e6d38deec621275e"
+checksum = "b121ac7ded2c00b6cd7d075f6eca11b9f1d5e661324a721debbffd25bd80ae80"
 dependencies = [
  "attribute-dsl",
  "heck 0.5.0",
@@ -10533,7 +10533,7 @@ dependencies = [
 
 [[package]]
 name = "web"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "dioxus",
  "stayhydated-dioxus",
@@ -11567,7 +11567,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
