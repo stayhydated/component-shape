@@ -23,11 +23,10 @@ existing major-only policy.
 
 The site job uses Dioxus CLI 0.7.12, matching the existing deployment workflow
 through the pinned shared helper, and invokes the existing book, llms.txt and
-static-site generators. Locked metadata is checked before the build, and
-changes to tracked Cargo lockfiles fail the final drift check. The pinned
-helper does not expose a way to pass `--locked` into nested Dioxus commands, so
-the preflight and drift checks cover that limitation. The job uses read-only
-repository permissions and uploads no deployment artifacts.
+static-site generators. CI checks locked metadata before the build. The shared
+helper runs `dx build --package web --locked` with the site's build options.
+The final drift check fails if tracked Cargo lockfiles changed. The job uses
+read-only repository permissions and uploads no deployment artifacts.
 
 The dependency gate checks advisories and sources. Its Git allowlist mirrors
 the existing lockfile; it contains no advisory ignores or new license policy.
