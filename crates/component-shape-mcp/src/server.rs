@@ -10,7 +10,7 @@ use super::*;
 /// See [`tool_definition`] for dialect, format, and reference behavior.
 #[derive(Clone, Default)]
 pub struct McpToolRegistry {
-    tools: BTreeMap<String, Arc<dyn ToolExecutor>>,
+    tools: BTreeMap<String, Arc<RegisteredTool>>,
 }
 
 impl McpToolRegistry {
@@ -34,22 +34,9 @@ impl McpToolRegistry {
     where
         Call: Fn(McpToolCall) -> ToolCallResult + Send + Sync + 'static,
     {
-        let name = definition.name.to_string();
-        let output_validator =
-            definitions::validate_tool_definition_with_output(&definition)?.map(Arc::new);
-        if self.tools.contains_key(&name) {
-            return Err(McpToolError::duplicate_tool(name));
-        }
-
-        self.tools.insert(
-            name,
-            Arc::new(RegisteredTool {
-                definition,
-                output_validator,
-                call: Arc::new(move |arguments| Box::pin(std::future::ready(call(arguments)))),
-            }),
-        );
-        Ok(())
+        self.add_dispatch(definition, move |call_args| {
+            ToolDispatch::Complete(call(call_args))
+        })
     }
 
     /// Register a synchronous typed MCP tool handler.
@@ -67,13 +54,7 @@ impl McpToolRegistry {
         Input: McpToolInput,
         Call: Fn(Input) -> ToolCallResult + Send + Sync + 'static,
     {
-        self.add_tool(definition.into_definition(), move |tool_call| {
-            let input = match Input::from_tool_call(tool_call) {
-                Ok(input) => input,
-                Err(error) => return tool_error_result_for(error),
-            };
-            call(input)
-        })
+        self.add_typed_dispatch(definition, move |input| ToolDispatch::Complete(call(input)))
     }
 
     /// Register a typed handler with canonical Koruma domain validation.
@@ -142,22 +123,9 @@ impl McpToolRegistry {
         Call: Fn(McpToolCall) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = ToolCallResult> + Send + 'static,
     {
-        let name = definition.name.to_string();
-        let output_validator =
-            definitions::validate_tool_definition_with_output(&definition)?.map(Arc::new);
-        if self.tools.contains_key(&name) {
-            return Err(McpToolError::duplicate_tool(name));
-        }
-
-        self.tools.insert(
-            name,
-            Arc::new(RegisteredTool {
-                definition,
-                output_validator,
-                call: Arc::new(move |arguments| Box::pin(call(arguments))),
-            }),
-        );
-        Ok(())
+        self.add_dispatch(definition, move |call_args| {
+            ToolDispatch::Future(Box::pin(call(call_args)))
+        })
     }
 
     /// Register an async typed MCP tool handler.
@@ -176,16 +144,8 @@ impl McpToolRegistry {
         Call: Fn(Input) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = ToolCallResult> + Send + 'static,
     {
-        self.add_tool_async(definition.into_definition(), move |tool_call| {
-            let input = Input::from_tool_call(tool_call);
-            let future = match input {
-                Ok(input) => call(input),
-                Err(error) => {
-                    return Box::pin(std::future::ready(tool_error_result_for(error)))
-                        as ToolFuture;
-                },
-            };
-            Box::pin(future) as ToolFuture
+        self.add_typed_dispatch(definition, move |input| {
+            ToolDispatch::Future(Box::pin(call(input)))
         })
     }
 
@@ -208,9 +168,9 @@ impl McpToolRegistry {
         Call: Fn(Input) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = ToolCallResult> + Send + 'static,
     {
-        self.add_typed_tool_async(definition, move |input| match validate_koruma(&input) {
-            Ok(()) => Box::pin(call(input)) as ToolFuture,
-            Err(error) => Box::pin(std::future::ready(tool_error_result_for(error))) as ToolFuture,
+        self.add_typed_dispatch(definition, move |input| match validate_koruma(&input) {
+            Ok(()) => ToolDispatch::Future(Box::pin(call(input))),
+            Err(error) => ToolDispatch::Complete(tool_error_result_for(error)),
         })
     }
 
@@ -219,7 +179,7 @@ impl McpToolRegistry {
     pub fn list_tools(&self) -> Vec<ToolDefinition> {
         self.tools
             .values()
-            .map(|executor| executor.definition())
+            .map(|tool| tool.definition.clone())
             .collect()
     }
 
@@ -237,17 +197,26 @@ impl McpToolRegistry {
 
     /// Calls a registered tool and converts validation or handler failures into
     /// a protocol-level tool result.
+    ///
+    /// Synchronous results and input errors finish on the calling thread.
+    /// An async handler's future runs on a dedicated thread with a Tokio runtime.
+    /// Use [`Self::call_tool_async`] to await it on the caller's runtime instead.
+    ///
+    /// # Panics
+    ///
+    /// Panics during input decoding, domain validation, synchronous handling,
+    /// or future creation propagate to the caller. An unwind during polling
+    /// or output validation becomes a handler error.
     #[must_use]
     pub fn call_tool(&self, name: &str, arguments: Option<Value>) -> ToolCallResult {
         let call = match McpToolCall::from_value(arguments) {
             Ok(call) => call,
             Err(error) => return tool_error_result_for(error),
         };
-        let call = match self.resolve_tool(name, call) {
-            Ok(resolved) => resolved,
-            Err(error) => return tool_error_result_for(error),
-        };
-        block_on_tool_future(call)
+        match self.resolve_tool(name) {
+            Ok(tool) => tool.call_blocking(call),
+            Err(error) => tool_error_result_for(error),
+        }
     }
 
     /// Asynchronously calls a registered tool and converts validation or
@@ -257,24 +226,60 @@ impl McpToolRegistry {
             Ok(call) => call,
             Err(error) => return tool_error_result_for(error),
         };
-        let call = match self.resolve_tool(name, call) {
-            Ok(resolved) => resolved,
-            Err(error) => return tool_error_result_for(error),
-        };
-        call.await
+        match self.resolve_tool(name) {
+            Ok(tool) => tool.call_async(call).await,
+            Err(error) => tool_error_result_for(error),
+        }
+    }
+
+    fn add_typed_dispatch<Input: McpToolInput>(
+        &mut self,
+        definition: McpTypedTool<Input>,
+        dispatch: impl Fn(Input) -> ToolDispatch + Send + Sync + 'static,
+    ) -> Result<(), McpToolError> {
+        self.add_dispatch(
+            definition.into_definition(),
+            move |call| match Input::from_tool_call(call) {
+                Ok(input) => dispatch(input),
+                Err(error) => ToolDispatch::Complete(tool_error_result_for(error)),
+            },
+        )
+    }
+
+    fn add_dispatch(
+        &mut self,
+        definition: ToolDefinition,
+        dispatch: impl Fn(McpToolCall) -> ToolDispatch + Send + Sync + 'static,
+    ) -> Result<(), McpToolError> {
+        let name = definition.name.to_string();
+        let output_validator =
+            definitions::validate_tool_definition_with_output(&definition)?.map(Arc::new);
+        if self.tools.contains_key(&name) {
+            return Err(McpToolError::duplicate_tool(name));
+        }
+
+        self.tools.insert(
+            name,
+            Arc::new(RegisteredTool {
+                definition,
+                output_validator,
+                dispatch: Box::new(dispatch),
+            }),
+        );
+        Ok(())
     }
 
     fn definition(&self, name: &str) -> Option<ToolDefinition> {
-        self.tools.get(name).map(|executor| executor.definition())
+        self.tools.get(name).map(|tool| tool.definition.clone())
     }
 
-    fn resolve_tool(&self, name: &str, call: McpToolCall) -> Result<ToolFuture, McpToolError> {
-        match self.tools.get(name) {
-            Some(executor) => Ok(executor.call(call)),
-            None => Err(McpToolError::UnknownTool {
+    fn resolve_tool(&self, name: &str) -> Result<&RegisteredTool, McpToolError> {
+        self.tools
+            .get(name)
+            .map(Arc::as_ref)
+            .ok_or_else(|| McpToolError::UnknownTool {
                 name: name.to_string(),
-            }),
-        }
+            })
     }
 }
 
@@ -629,6 +634,7 @@ impl McpServer {
 
     /// Calls a registered tool and converts validation or handler failures into
     /// a protocol-level tool result.
+    /// See [`McpToolRegistry::call_tool`] for blocking and panic behavior.
     #[must_use]
     pub fn call_tool(&self, name: &str, arguments: Option<Value>) -> ToolCallResult {
         self.tools.call_tool(name, arguments)
@@ -896,8 +902,8 @@ impl ServerHandler for McpServer {
     ) -> impl Future<Output = Result<CallToolResponse, ErrorData>> + MaybeSendFuture + '_ {
         let name = request.name.to_string();
         let call = McpToolCall::new(request.arguments.unwrap_or_default());
-        let call = match self.tools.resolve_tool(&name, call) {
-            Ok(call) => call,
+        let call = match self.tools.resolve_tool(&name) {
+            Ok(tool) => tool.call_async(call),
             Err(error) => {
                 let result = tool_error_result_for(error);
                 Box::pin(std::future::ready(result))
@@ -1016,24 +1022,47 @@ impl ServerHandler for McpServer {
     }
 }
 
-trait ToolExecutor: Send + Sync {
-    fn definition(&self) -> ToolDefinition;
-    fn call(&self, call: McpToolCall) -> ToolFuture;
+// Only the registration adapter knows that no polling is needed. Even an
+// immediately ready user future must be polled on the selected runtime.
+enum ToolDispatch {
+    Complete(ToolCallResult),
+    Future(ToolFuture),
 }
 
 struct RegisteredTool {
     definition: ToolDefinition,
     output_validator: Option<Arc<jsonschema::Validator>>,
-    call: Arc<dyn Fn(McpToolCall) -> ToolFuture + Send + Sync>,
+    dispatch: Box<dyn Fn(McpToolCall) -> ToolDispatch + Send + Sync>,
 }
 
-impl ToolExecutor for RegisteredTool {
-    fn definition(&self) -> ToolDefinition {
-        self.definition.clone()
+impl RegisteredTool {
+    fn call_blocking(&self, call: McpToolCall) -> ToolCallResult {
+        match (self.dispatch)(call) {
+            ToolDispatch::Future(future) => block_on_tool_future(self.validate_future(future)),
+            ToolDispatch::Complete(result) => {
+                let Some(validator) = &self.output_validator else {
+                    return result;
+                };
+                // Only validation used to run inside the joined worker. Handler
+                // and future-constructor panics still unwind on the caller.
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    validate_tool_call_result(&self.definition.name, validator, result)
+                }))
+                .unwrap_or_else(|_| runtime_panic_result())
+            },
+        }
     }
 
-    fn call(&self, call: McpToolCall) -> ToolFuture {
-        let future = (self.call)(call);
+    fn call_async(&self, call: McpToolCall) -> ToolFuture {
+        // Protocol dispatch is eager, but output validation waits for polling.
+        let future: ToolFuture = match (self.dispatch)(call) {
+            ToolDispatch::Complete(result) => Box::pin(std::future::ready(result)),
+            ToolDispatch::Future(future) => future,
+        };
+        self.validate_future(future)
+    }
+
+    fn validate_future(&self, future: ToolFuture) -> ToolFuture {
         let Some(validator) = self.output_validator.clone() else {
             return future;
         };
@@ -1126,8 +1155,14 @@ fn block_on_tool_future(future: ToolFuture) -> ToolCallResult {
         Ok(Err(error)) => tool_error_result_for(McpToolError::handler(format!(
             "failed to run async tool handler: {error}"
         ))),
-        Err(_) => {
-            tool_error_result_for(McpToolError::handler("async tool handler runtime panicked"))
-        },
+        Err(_) => runtime_panic_result(),
     }
 }
+
+fn runtime_panic_result() -> ToolCallResult {
+    tool_error_result_for(McpToolError::handler("async tool handler runtime panicked"))
+}
+
+#[cfg(test)]
+#[path = "tests/dispatch.rs"]
+mod dispatch_tests;

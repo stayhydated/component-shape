@@ -458,12 +458,14 @@ fn direct_server_calls_cover_argument_errors_async_duplicates_and_panics() {
             .is_err()
     );
 
-    let invalid_arguments = server.call_tool("async_failure", Some(json!(1)));
-    assert_eq!(invalid_arguments.is_error, Some(true));
-    assert_eq!(
-        invalid_arguments.structured_content.expect("structured")["error"]["kind"],
-        "arguments_must_be_object"
-    );
+    for name in ["async_failure", "missing"] {
+        let invalid_arguments = server.call_tool(name, Some(json!(1)));
+        assert_eq!(invalid_arguments.is_error, Some(true));
+        assert_eq!(
+            invalid_arguments.structured_content.expect("structured")["error"]["kind"],
+            "arguments_must_be_object"
+        );
+    }
 
     let panic_result = server.call_tool("async_failure", None);
     assert_eq!(panic_result.is_error, Some(true));
@@ -526,4 +528,75 @@ fn registered_typed_jiff_tool_preserves_civil_values_and_rfc3339_instants() {
         })),
     );
     assert_eq!(rejected.is_error, Some(true));
+}
+
+#[test]
+fn direct_calls_propagate_handler_and_future_constructor_panics() {
+    let definition =
+        |name| crate::tool_definition(name, None, None, crate::McpSchema::object(), None).unwrap();
+    let server = McpServer::builder("test", "1")
+        .tool(definition("sync"), |_| panic!("sync"))
+        .tool_async(
+            definition("constructor"),
+            |_| -> std::future::Ready<crate::ToolCallResult> { panic!("constructor") },
+        )
+        .build()
+        .unwrap();
+    for name in ["sync", "constructor"] {
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            server.call_tool(name, None)
+        }))
+        .expect_err("dispatch should unwind before polling");
+        assert_eq!(panic.downcast_ref::<&str>(), Some(&name));
+    }
+}
+
+#[test]
+fn accepted_async_calls_wait_for_polling_and_use_the_selected_runtime() {
+    use std::task::{Context, Waker};
+    use std::thread;
+
+    let (tx, polls) = std::sync::mpsc::channel();
+    let mut tools = crate::McpToolRegistry::new();
+    tools
+        .add_typed_tool_async(
+            crate::tool_definition_for_input::<()>(
+                "wait",
+                None,
+                None,
+                Some(crate::McpSchema::integer()),
+            )
+            .unwrap(),
+            move |()| {
+                let tx = tx.clone();
+                async move {
+                    tx.send(thread::current().id()).unwrap();
+                    tokio::task::yield_now().await;
+                    crate::tool_structured_result(json!(1))
+                }
+            },
+        )
+        .unwrap();
+
+    let caller = thread::current().id();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let mut pending = std::pin::pin!(tools.call_tool_async("wait", None));
+        assert!(polls.try_recv().is_err());
+        assert!(
+            pending
+                .as_mut()
+                .poll(&mut Context::from_waker(Waker::noop()))
+                .is_pending()
+        );
+        assert_eq!(polls.try_recv().unwrap(), caller);
+        assert_eq!(pending.await.structured_content, Some(json!(1)));
+
+        // Blocking callers, even inside Tokio, must poll on a separate runtime.
+        let result = tools.call_tool("wait", None);
+        assert_eq!(result.structured_content, Some(json!(1)));
+        assert_ne!(polls.try_recv().unwrap(), caller);
+    });
 }

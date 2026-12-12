@@ -131,6 +131,10 @@ independently from a server. Clone the registry to share handler allocations
 and install it in `McpServer::from_tool_registry`. Keep resources, prompts,
 server identity, and transport lifecycle in `McpServer`.
 
+For local calls, use `call_tool_async` from async code. Blocking `call_tool`
+finishes synchronous results and input errors inline, and starts a worker
+thread with a Tokio runtime only when a handler returns a future.
+
 Use `McpServer::builder(name, version)` to combine generated registrars,
 custom tools, resources, templates, and prompts. Propagate duplicate-name and
 duplicate-URI errors.
