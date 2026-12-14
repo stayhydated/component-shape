@@ -8,7 +8,7 @@ for declaring component shapes, constructing their state, rendering them, and
 binding value changes. Depend on it directly for GPUI integrations; it re-exports
 the shared metadata and both declaration macros.
 
-Requires Rust 1.100 or newer and uses GPUI Kit 0.12.0.
+Requires Rust 1.100 or newer and uses GPUI Kit 1.0.
 
 ## Example
 
