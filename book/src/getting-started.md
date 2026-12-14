@@ -2,7 +2,7 @@
 
 Use Rust 1.100 or newer, then add the narrowest crate that owns your integration.
 All crates use edition 2024.
-Use the 0.7 GPUI crates with GPUI Kit 0.12.
+Use component-shape-gpui 0.8 with GPUI Kit 1.0. The framework-neutral and MCP crates remain on 0.7.
 
 ## Framework-neutral metadata
 
@@ -19,8 +19,8 @@ Implement `ComponentShapeMetadata` on a shape type. Add
 
 ```toml
 [dependencies]
-component-shape-gpui = "0.7"
-gpui-kit = "0.12.0"
+component-shape-gpui = "0.8"
+gpui-kit = "=1.0.0"
 ```
 
 The GPUI crate re-exports the shared framework-neutral traits and uses the
