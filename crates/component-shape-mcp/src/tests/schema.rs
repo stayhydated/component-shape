@@ -349,14 +349,11 @@ fn schema_normalization_covers_composites_aliases_and_collection_items() {
         ]
     });
     assert_eq!(
-        crate::normalize_value_against_schema(&any_of, json!("prepared")),
+        super::support::normalize(&any_of, json!("prepared")),
         json!("ready")
     );
     assert_eq!(
-        crate::normalize_value_against_schema(
-            &json!({ "oneOf": [false, enum_alias] }),
-            json!("prepared")
-        ),
+        super::support::normalize(&json!({ "oneOf": [false, enum_alias] }), json!("prepared")),
         json!("ready")
     );
 
@@ -373,7 +370,7 @@ fn schema_normalization_covers_composites_aliases_and_collection_items() {
         "additionalProperties": enum_alias
     });
     assert_eq!(
-        crate::normalize_value_against_schema(
+        super::support::normalize(
             &object_schema,
             json!({ "alias": "prepared", "extra": "prepared" })
         ),
@@ -382,15 +379,15 @@ fn schema_normalization_covers_composites_aliases_and_collection_items() {
 
     let all_of = json!({ "allOf": [true, object_schema] });
     assert_eq!(
-        crate::normalize_value_against_schema(&all_of, json!({ "wire": "prepared" })),
+        super::support::normalize(&all_of, json!({ "wire": "prepared" })),
         json!({ "rust_name": "ready" })
     );
     assert_eq!(
-        crate::normalize_value_against_schema(&json!({ "items": enum_alias }), json!(["prepared"])),
+        super::support::normalize(&json!({ "items": enum_alias }), json!(["prepared"])),
         json!(["ready"])
     );
     assert_eq!(
-        crate::normalize_value_against_schema(
+        super::support::normalize(
             &json!({ "prefixItems": [enum_alias] }),
             json!(["prepared", "unchanged"])
         ),
@@ -406,10 +403,7 @@ fn schema_normalization_covers_composites_aliases_and_collection_items() {
         json!([]),
     ] {
         let schema = json!({ "anyOf": [true] });
-        assert_eq!(
-            crate::normalize_value_against_schema(&schema, value.clone()),
-            value
-        );
+        assert_eq!(super::support::normalize(&schema, value.clone()), value);
     }
 }
 

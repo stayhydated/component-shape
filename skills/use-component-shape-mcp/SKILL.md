@@ -87,7 +87,9 @@ names for required keys that have no schema in `properties`.
 Distinguish `anyOf` and `oneOf` object branches with required keys. Test shared
 aliases against each branch because the first branch that passes closed-object
 checks determines how the decoder resolves them.
-Test aliases in sibling `properties` alongside aliases within `allOf` branches.
+Test aliases across sibling `properties`, `anyOf`, `oneOf` and `allOf` entries.
+Verify that branch selection uses the original field names and that two keys
+decoding to the same field produce `DuplicateField`.
 Check that explicit null satisfies every constraint, including exactly one
 branch of `oneOf`.
 

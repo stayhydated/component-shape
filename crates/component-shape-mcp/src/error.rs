@@ -322,15 +322,13 @@ fn applicable_closed_schemas<'a>(
 
 fn closed_schema_applies_to_value(schema: &Value, value: &Value) -> bool {
     let Value::Object(schema) = schema else {
-        return false;
+        return matches!(schema, Value::Bool(true));
     };
-
-    if schema.contains_key("anyOf") || schema.contains_key("oneOf") || schema.contains_key("allOf")
-    {
+    if schema.is_empty() {
         return true;
     }
 
-    match value {
+    let direct = match value {
         Value::Object(_) => {
             type_includes(schema, "object")
                 || schema.contains_key("properties")
@@ -342,8 +340,20 @@ fn closed_schema_applies_to_value(schema: &Value, value: &Value) -> bool {
                 || schema.contains_key("items")
                 || schema.contains_key("prefixItems")
         },
-        _ => false,
-    }
+        _ => return false,
+    };
+    // A nullable scalar is itself a composite, but cannot accept an object or array.
+    direct
+        || ["anyOf", "oneOf", "allOf"].into_iter().any(|keyword| {
+            schema
+                .get(keyword)
+                .and_then(Value::as_array)
+                .is_some_and(|branches| {
+                    branches
+                        .iter()
+                        .any(|branch| closed_schema_applies_to_value(branch, value))
+                })
+        })
 }
 
 pub(crate) fn type_includes(schema: &Map<String, Value>, expected: &str) -> bool {
@@ -455,61 +465,104 @@ fn nested_field_name(parent: &str, child: &str) -> String {
     }
 }
 
-pub(crate) fn normalize_value_against_schema(schema: &Value, value: Value) -> Value {
-    let Value::Object(schema) = schema else {
-        return value;
-    };
+pub(crate) fn normalize_value_against_schema(
+    field: &str,
+    schema: &Value,
+    value: Value,
+) -> Result<Value, McpToolError> {
+    normalize_value(field, [schema], value)
+}
 
-    // Choose branches against the original wire names, then apply the sibling
-    // schema keywords that closed-object validation also checked.
-    let value = normalize_with_composite_schema(schema, value);
+fn normalize_value<'a>(
+    field: &str,
+    schemas: impl IntoIterator<Item = &'a Value>,
+    value: Value,
+) -> Result<Value, McpToolError> {
+    // Select every applicable schema against the original wire names. Rewriting
+    // a key between branches could turn it into an unrelated field's alias.
+    let mut selected = Vec::new();
+    for schema in schemas {
+        collect_normalization_schemas(schema, &value, &mut selected);
+    }
+    normalize_selected(field, &selected, value)
+}
+
+fn normalize_selected(
+    field: &str,
+    selected: &[&Map<String, Value>],
+    value: Value,
+) -> Result<Value, McpToolError> {
+    if selected.is_empty() {
+        return Ok(value);
+    }
     match value {
-        Value::Object(value)
-            if schema.contains_key("properties")
-                || additional_properties_schema(schema).is_some() =>
-        {
-            normalize_object_value_against_schema(schema, value)
+        Value::Object(value) => normalize_object_value(field, selected, value),
+        Value::Array(values) => values
+            .into_iter()
+            .enumerate()
+            .map(|(index, item)| {
+                let schemas = selected
+                    .iter()
+                    .filter_map(|schema| array_item_schema(schema)(index));
+                normalize_value(&format!("{field}[{index}]"), schemas, item)
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map(Value::Array),
+        Value::String(value) => {
+            let decoded = selected
+                .iter()
+                .find_map(|schema| enum_decode_alias_target(schema, &value));
+            Ok(Value::String(decoded.map(str::to_owned).unwrap_or(value)))
         },
-        Value::Array(value)
-            if schema.contains_key("prefixItems") || schema.contains_key("items") =>
-        {
-            normalize_array_value_against_schema(schema, value)
-        },
-        Value::String(value) => normalize_string_value_against_schema(schema, value),
-        value => value,
+        value => Ok(value),
     }
 }
 
-fn normalize_with_composite_schema(schema: &Map<String, Value>, value: Value) -> Value {
+fn collect_normalization_schemas<'a>(
+    schema: &'a Value,
+    value: &Value,
+    selected: &mut Vec<&'a Map<String, Value>>,
+) {
+    let Some(schema) = schema.as_object() else {
+        return;
+    };
     for keyword in ["anyOf", "oneOf"] {
         let Some(schemas) = schema.get(keyword).and_then(Value::as_array) else {
             continue;
         };
         let mut candidates = schemas
             .iter()
-            .filter(|schema| schema_applies_to_value_for_normalization(schema, &value))
+            .filter(|schema| schema_applies_to_value_for_normalization(schema, value))
             .peekable();
         while let Some(candidate) = candidates.next() {
             // Validation already accepted a branch. Only disambiguate competing
             // shapes, so nullable containers avoid a second recursive walk.
             if candidates.peek().is_none()
-                || validate_value_against_closed_schema("", candidate, &value).is_ok()
+                || validate_value_against_closed_schema("", candidate, value).is_ok()
             {
-                return normalize_value_against_schema(candidate, value);
+                collect_normalization_schemas(candidate, value, selected);
+                break;
             }
         }
     }
-
-    let Some(schemas) = schema.get("allOf").and_then(Value::as_array) else {
-        return value;
-    };
-    let mut value = value;
-    for schema in schemas {
-        if schema_applies_to_value_for_normalization(schema, &value) {
-            value = normalize_value_against_schema(schema, value);
+    if let Some(schemas) = schema.get("allOf").and_then(Value::as_array) {
+        for branch in schemas {
+            if schema_applies_to_value_for_normalization(branch, value) {
+                collect_normalization_schemas(branch, value, selected);
+            }
         }
     }
-    value
+    let applies = match value {
+        Value::Object(_) => {
+            schema.contains_key("properties") || additional_properties_schema(schema).is_some()
+        },
+        Value::Array(_) => schema.contains_key("prefixItems") || schema.contains_key("items"),
+        Value::String(_) => schema.contains_key("x-mcpEnumDecodeAliases"),
+        _ => false,
+    };
+    if applies {
+        selected.push(schema);
+    }
 }
 
 fn schema_applies_to_value_for_normalization(schema: &Value, value: &Value) -> bool {
@@ -520,14 +573,11 @@ fn schema_applies_to_value_for_normalization(schema: &Value, value: &Value) -> b
     if schema_object.is_empty() {
         return true;
     }
-    if schema_object.contains_key("anyOf")
-        || schema_object.contains_key("oneOf")
-        || schema_object.contains_key("allOf")
-    {
-        return true;
-    }
-
     match value {
+        Value::Array(_) | Value::Object(_) => closed_schema_applies_to_value(schema, value),
+        _ if schema_object.contains_key("anyOf")
+            || schema_object.contains_key("oneOf")
+            || schema_object.contains_key("allOf") => true,
         Value::Null => value_schema_allows_null(schema),
         Value::Bool(_) => type_includes(schema_object, "boolean"),
         Value::Number(number) if number.is_i64() || number.is_u64() => {
@@ -546,43 +596,53 @@ fn schema_applies_to_value_for_normalization(schema: &Value, value: &Value) -> b
                     })
                 || enum_decode_alias_target(schema_object, value).is_some()
         },
-        Value::Array(_) | Value::Object(_) => closed_schema_applies_to_value(schema, value),
     }
 }
 
-fn normalize_object_value_against_schema(
-    schema: &Map<String, Value>,
+fn normalize_object_value(
+    field: &str,
+    schemas: &[&Map<String, Value>],
     value: Map<String, Value>,
-) -> Value {
-    let properties = schema.get("properties").and_then(Value::as_object);
-    let wire_names = property_wire_names(properties);
-
-    let additional_schema = additional_properties_schema(schema);
+) -> Result<Value, McpToolError> {
+    let rules: Vec<_> = schemas
+        .iter()
+        .map(|schema| {
+            let properties = schema.get("properties").and_then(Value::as_object);
+            (
+                property_wire_names(properties),
+                properties,
+                additional_properties_schema(schema),
+            )
+        })
+        .collect();
     let mut normalized = Map::new();
     for (name, nested_value) in value {
-        let Some(property) = wire_names.get(name.as_str()).copied() else {
-            let nested_value = match additional_schema {
-                Some(schema) => normalize_value_against_schema(schema, nested_value),
-                None => nested_value,
-            };
-            normalized.insert(name, nested_value);
-            continue;
-        };
-
-        let property_schema = properties
-            .and_then(|properties| properties.get(property))
-            .expect("wire name should refer to an existing schema property");
-        let decode_name = property_schema
-            .get("x-mcpDecodeName")
-            .and_then(Value::as_str)
-            .unwrap_or(property);
-        normalized.insert(
-            decode_name.to_string(),
-            normalize_value_against_schema(property_schema, nested_value),
-        );
+        let mut decode_name = None;
+        let mut nested_schemas = Vec::new();
+        for (wire_names, properties, additional) in &rules {
+            if let Some(&property) = wire_names.get(name.as_str()) {
+                let property_schema = properties
+                    .and_then(|properties| properties.get(property))
+                    .expect("wire name should refer to an existing schema property");
+                decode_name.get_or_insert(
+                    property_schema
+                        .get("x-mcpDecodeName")
+                        .and_then(Value::as_str)
+                        .unwrap_or(property),
+                );
+                nested_schemas.push(property_schema);
+            } else if let Some(schema) = additional {
+                nested_schemas.push(*schema);
+            }
+        }
+        let key = decode_name.map(str::to_owned).unwrap_or(name);
+        let path = nested_field_name(field, &key);
+        if normalized.contains_key(&key) {
+            return Err(McpToolError::DuplicateField { field: path });
+        }
+        normalized.insert(key, normalize_value(&path, nested_schemas, nested_value)?);
     }
-
-    Value::Object(normalized)
+    Ok(Value::Object(normalized))
 }
 
 // Both decoding passes must use the same schema at each index.
@@ -590,27 +650,6 @@ fn array_item_schema<'a>(schema: &'a Map<String, Value>) -> impl Fn(usize) -> Op
     let prefix = schema.get("prefixItems").and_then(Value::as_array);
     let items = schema.get("items");
     move |index| prefix.and_then(|schemas| schemas.get(index)).or(items)
-}
-
-fn normalize_array_value_against_schema(schema: &Map<String, Value>, value: Vec<Value>) -> Value {
-    let item_schema = array_item_schema(schema);
-    Value::Array(
-        value
-            .into_iter()
-            .enumerate()
-            .map(|(index, item)| match item_schema(index) {
-                Some(schema) => normalize_value_against_schema(schema, item),
-                None => item,
-            })
-            .collect(),
-    )
-}
-
-fn normalize_string_value_against_schema(schema: &Map<String, Value>, value: String) -> Value {
-    match enum_decode_alias_target(schema, &value) {
-        Some(target) => Value::String(target.to_string()),
-        None => Value::String(value),
-    }
 }
 
 fn enum_decode_alias_target<'a>(schema: &'a Map<String, Value>, value: &str) -> Option<&'a str> {
