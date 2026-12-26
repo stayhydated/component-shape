@@ -289,6 +289,10 @@ impl McpToolRegistry {
 }
 
 /// In-process MCP server that owns registered tools, resources, and prompts.
+///
+/// Protocol responses preserve handler-provided `_meta` entries for tools,
+/// resources and prompts. The server sets `io.modelcontextprotocol/serverInfo`
+/// to its configured identity even if the handler supplied that key.
 #[derive(Clone)]
 pub struct McpServer {
     pub(crate) server_name: Cow<'static, str>,
@@ -917,7 +921,7 @@ impl ServerHandler for McpServer {
         let result_meta = self.result_meta();
         async move {
             let mut result = call.await;
-            result.meta = Some(result_meta);
+            result.meta.get_or_insert_default().extend(result_meta);
             Ok(result.into())
         }
     }
@@ -974,7 +978,7 @@ impl ServerHandler for McpServer {
                         result.ttl_ms = Some(0);
                         result.cache_scope = Some(CacheScope::Private);
                     }
-                    result.meta = Some(result_meta);
+                    result.meta.get_or_insert_default().extend(result_meta);
                     Ok(result.into())
                 },
                 None => Err(ErrorData::resource_not_found(
@@ -1015,7 +1019,7 @@ impl ServerHandler for McpServer {
             match get {
                 Some(get) => {
                     let mut result = get.await?;
-                    result.meta = Some(result_meta);
+                    result.meta.get_or_insert_default().extend(result_meta);
                     Ok(result.into())
                 },
                 None => Err(ErrorData::invalid_params(

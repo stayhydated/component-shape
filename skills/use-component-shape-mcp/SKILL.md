@@ -130,6 +130,8 @@ Use `McpToolRegistry` when tool definitions and handlers are assembled
 independently from a server. Clone the registry to share handler allocations
 and install it in `McpServer::from_tool_registry`. Keep resources, prompts,
 server identity, and transport lifecycle in `McpServer`.
+Set application-specific `_meta` entries on handler results. Leave
+`io.modelcontextprotocol/serverInfo` to the server.
 
 For local calls, use `call_tool_async` from async code. Blocking `call_tool`
 finishes synchronous results and input errors inline, and starts a worker

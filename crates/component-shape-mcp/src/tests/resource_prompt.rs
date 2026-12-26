@@ -90,8 +90,14 @@ fn server_exposes_resources_and_prompts_through_rmcp_protocol() {
                 )
                 .expect("resource definition should build"),
                 move || {
-                    crate::json_resource_result(descriptor_uri, &descriptor_resource)
-                        .expect("descriptor resource should encode")
+                    let mut result =
+                        crate::json_resource_result(descriptor_uri, &descriptor_resource)
+                            .expect("descriptor resource should encode");
+                    result
+                        .meta
+                        .get_or_insert_default()
+                        .insert("example.org/revision".into(), json!(3));
+                    result
                 },
             )
             .expect("resource should register");
@@ -117,10 +123,15 @@ fn server_exposes_resources_and_prompts_through_rmcp_protocol() {
                 )
                 .expect("prompt definition should build"),
                 |_| {
-                    crate::text_prompt_result(
+                    let mut result = crate::text_prompt_result(
                         Some("Draft values for the contact form.".to_string()),
                         "Use the contact descriptor resource and return valid form fields.",
-                    )
+                    );
+                    result
+                        .meta
+                        .get_or_insert_default()
+                        .insert("example.org/locale".into(), json!("en"));
+                    result
                 },
             )
             .expect("prompt should register");
@@ -186,6 +197,12 @@ fn server_exposes_resources_and_prompts_through_rmcp_protocol() {
         assert_eq!(resource.result_type, Some(ResultType::COMPLETE));
         assert_eq!(resource.ttl_ms, Some(0));
         assert_eq!(resource.cache_scope, Some(CacheScope::Private));
+        let meta = resource.meta.expect("resource result metadata");
+        assert_eq!(meta["example.org/revision"], 3);
+        assert_eq!(
+            meta["io.modelcontextprotocol/serverInfo"]["name"],
+            "test-server"
+        );
         match &resource.contents[0] {
             crate::McpResourceContents::TextResourceContents {
                 uri,
@@ -224,6 +241,12 @@ fn server_exposes_resources_and_prompts_through_rmcp_protocol() {
             Some("Draft values for the contact form.")
         );
         assert_eq!(prompt.result_type, Some(ResultType::COMPLETE));
+        let meta = prompt.meta.expect("prompt result metadata");
+        assert_eq!(meta["example.org/locale"], "en");
+        assert_eq!(
+            meta["io.modelcontextprotocol/serverInfo"]["name"],
+            "test-server"
+        );
         assert_eq!(prompt.messages.len(), 1);
         assert_eq!(prompt.messages[0].role, crate::McpRole::User);
         match &prompt.messages[0].content {

@@ -25,6 +25,11 @@ The common definition helpers cover static integrations:
 Use async resource, prompt, or tool handlers when the application must await
 I/O.
 
+To return application metadata such as a resource revision, set `meta` on the
+handler result. The server passes those entries through in `_meta` on tool,
+resource and prompt responses. It always supplies its own
+`io.modelcontextprotocol/serverInfo` value.
+
 ## Exchange dates and instants
 
 Enable `component-shape-mcp/jiff` for typed temporal fields. Use
