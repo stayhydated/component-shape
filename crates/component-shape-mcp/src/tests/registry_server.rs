@@ -85,6 +85,7 @@ fn server_handles_async_tools_call() {
     assert_eq!(result.structured_content.expect("structured")["value"], 42);
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn server_handles_typed_tools_call() {
     #[derive(crate::McpToolInput)]
@@ -367,6 +368,7 @@ fn server_validates_raw_tool_definitions() {
     assert_eq!(server.tool_count(), 1);
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn server_builder_registers_sync_async_raw_and_typed_tools() {
     #[derive(crate::McpToolInput)]

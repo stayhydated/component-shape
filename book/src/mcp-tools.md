@@ -97,7 +97,8 @@ describe constraints to clients; domain validation executes the Koruma rules.
 When combining length, nonempty, and range hints, the schema retains the
 greatest minimum and the smallest maximum for each keyword. Inclusive and
 exclusive numeric bounds apply together. A loose length rule preserves the
-exact length of a fixed-size Rust array.
+exact length of a fixed-size Rust array. Existing whole-number limits retain
+their strength even when written as `3.0` in a custom schema.
 
 ## Add metadata
 

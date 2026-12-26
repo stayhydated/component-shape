@@ -63,7 +63,12 @@ impl McpToolRegistry {
     /// returns structured issues without invoking the handler. Successful
     /// results still pass the advertised output-schema checks.
     ///
+    /// The example uses the default `derive` feature.
+    ///
     /// ```
+    /// # fn main() -> Result<(), component_shape_mcp::McpToolError> {
+    /// # #[cfg(feature = "derive")]
+    /// # {
     /// use koruma_collection::numeric::RangeValidation;
     ///
     /// #[derive(koruma::Koruma, component_shape_mcp::McpToolInput)]
@@ -72,7 +77,6 @@ impl McpToolRegistry {
     ///     #[koruma(RangeValidation::<_>.min(1).max(5))]
     ///     count: u32,
     /// }
-    /// # fn main() -> Result<(), component_shape_mcp::McpToolError> {
     /// let mut tools = component_shape_mcp::McpToolRegistry::new();
     /// let definition = component_shape_mcp::tool_definition_for_input::<BatchArgs>(
     ///     "batch", None, None, None,
@@ -85,6 +89,7 @@ impl McpToolRegistry {
     /// assert_eq!(tools.call_tool("batch", Some(
     ///     component_shape_mcp::serde_json::json!({ "count": 0 }),
     /// )).is_error, Some(true));
+    /// # }
     /// # Ok(())
     /// # }
     /// ```
@@ -284,6 +289,10 @@ impl McpToolRegistry {
 }
 
 /// In-process MCP server that owns registered tools, resources, and prompts.
+///
+/// Protocol responses preserve handler-provided `_meta` entries for tools,
+/// resources and prompts. The server sets `io.modelcontextprotocol/serverInfo`
+/// to its configured identity even if the handler supplied that key.
 #[derive(Clone)]
 pub struct McpServer {
     pub(crate) server_name: Cow<'static, str>,
@@ -912,7 +921,7 @@ impl ServerHandler for McpServer {
         let result_meta = self.result_meta();
         async move {
             let mut result = call.await;
-            result.meta = Some(result_meta);
+            result.meta.get_or_insert_default().extend(result_meta);
             Ok(result.into())
         }
     }
@@ -969,7 +978,7 @@ impl ServerHandler for McpServer {
                         result.ttl_ms = Some(0);
                         result.cache_scope = Some(CacheScope::Private);
                     }
-                    result.meta = Some(result_meta);
+                    result.meta.get_or_insert_default().extend(result_meta);
                     Ok(result.into())
                 },
                 None => Err(ErrorData::resource_not_found(
@@ -1010,7 +1019,7 @@ impl ServerHandler for McpServer {
             match get {
                 Some(get) => {
                     let mut result = get.await?;
-                    result.meta = Some(result_meta);
+                    result.meta.get_or_insert_default().extend(result_meta);
                     Ok(result.into())
                 },
                 None => Err(ErrorData::invalid_params(

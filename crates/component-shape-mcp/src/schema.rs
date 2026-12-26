@@ -610,9 +610,11 @@ impl<Input> std::ops::Deref for McpTypedTool<Input> {
 /// without declaring a property schema for each one.
 /// When multiple object or array branches of `anyOf` or `oneOf` match the
 /// input shape, alias decoding uses the first branch that passes closed-object
-/// checks. The decoder also resolves aliases in `properties` alongside
-/// composite keywords such as `allOf`. These checks do not enforce full JSON
-/// Schema exclusivity.
+/// checks. A nullable string alternative does not match objects or arrays.
+/// The decoder selects each sibling `anyOf` or `oneOf` branch using the original
+/// field names and also resolves aliases in `allOf` and `properties`.
+/// Two keys decoding to the same field return [`McpToolError::DuplicateField`].
+/// These checks do not enforce full JSON Schema exclusivity.
 pub trait McpToolValue: Sized {
     /// Returns the schema used for this value inside an MCP argument object.
     fn tool_value_schema() -> McpSchema;
@@ -642,7 +644,7 @@ where
             });
         }
         validate_value_against_closed_schema(field, schema.as_value(), &value)?;
-        let value = normalize_value_against_schema(schema.as_value(), value);
+        let value = normalize_value_against_schema(field, schema.as_value(), value)?;
 
         serde_json::from_value(value).map_err(|error| McpToolError::DecodeField {
             field: field.to_string(),

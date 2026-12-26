@@ -75,7 +75,15 @@ fn server_exposes_tools_through_rmcp_protocol() {
                 )
                 .expect("tool definition should build"),
                 |call| {
-                    crate::tool_structured_result(Value::Object(call.into_arguments().into_inner()))
+                    let arguments = call.into_arguments().into_inner();
+                    let mut result = crate::tool_structured_result(Value::Object(arguments));
+                    let meta = result.meta.get_or_insert_default();
+                    meta.insert("example.org/request".into(), json!(123));
+                    meta.insert(
+                        "io.modelcontextprotocol/serverInfo".into(),
+                        json!({"name": "other"}),
+                    );
+                    result
                 },
             )
             .expect("tool should register");
@@ -151,6 +159,7 @@ fn server_exposes_tools_through_rmcp_protocol() {
             "test-server"
         );
         assert_eq!(result.structured_content, Some(json!({"value": 42, "empty": []})));
+        assert_eq!(result.meta.unwrap()["example.org/request"], 123);
 
         for arguments in [json!({"value": "wrong type"}), json!({"value": 42, "empty": [1]})] {
             let invalid = client

@@ -31,6 +31,8 @@ for token, span, import, and shape-resolution helpers.
 
 Use `imports::ImportSet::try_to_token_stream` for caller-supplied imports.
 It reports invalid paths, names, and rename aliases as `syn::Error`.
+Pass module paths such as `widgets::Input` and supply generic arguments where
+you use the imported type.
 
 [codecov-badge]: https://codecov.io/gh/stayhydated/component-shape/branch/master/graph/badge.svg?component=component-shape-codegen
 [codecov]: https://codecov.io/gh/stayhydated/component-shape

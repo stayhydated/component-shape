@@ -44,6 +44,7 @@ fn tool_value_trait_pairs_schema_and_strict_decode() {
     assert_eq!(value, None);
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn tool_value_trait_enforces_closed_object_schema_before_serde() {
     #[derive(Debug, serde::Deserialize, crate::McpJsonSchema, PartialEq)]
@@ -110,6 +111,7 @@ fn tool_value_trait_enforces_closed_object_schema_before_serde() {
     );
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn tool_value_trait_normalizes_mcp_enum_aliases_before_serde() {
     #[derive(Debug, serde::Deserialize, crate::McpJsonSchema, PartialEq)]
@@ -125,6 +127,7 @@ fn tool_value_trait_normalizes_mcp_enum_aliases_before_serde() {
     assert_eq!(value, IssueState::InReview);
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn tool_value_trait_applies_string_keyed_object_value_schemas() {
     #[derive(Debug, serde::Deserialize, crate::McpJsonSchema, PartialEq)]
@@ -436,6 +439,7 @@ fn composite_aliases_follow_the_first_branch_that_accepts_the_fields() {
     assert_eq!(array.0, json!([{"second": 1}, {"second": 2}]));
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn documented_any_newtype_accepts_explicit_null() {
     /// Arbitrary JSON supplied by the caller.
@@ -449,6 +453,138 @@ fn documented_any_newtype_accepts_explicit_null() {
     let payload = <Payload as crate::McpToolValue>::from_tool_value("data", Value::Null)
         .expect("documentation must not change the values accepted by McpAny");
     assert_eq!(payload.0.into_value(), Value::Null);
+}
+
+#[test]
+fn explicit_null_must_satisfy_every_sibling_constraint() {
+    #[derive(Debug, serde::Deserialize)]
+    struct Color(Option<String>);
+
+    impl crate::McpJsonSchema for Color {
+        fn json_schema() -> crate::McpSchema {
+            crate::nullable_schema(crate::McpSchema::string()).with_enum_values(["red"])
+        }
+    }
+
+    let decode = |value| <Color as crate::McpToolValue>::from_tool_value("color", value);
+    assert_eq!(decode(json!("red")).unwrap().0.as_deref(), Some("red"));
+    assert_eq!(
+        decode(Value::Null).unwrap_err(),
+        crate::McpToolError::UnexpectedNull {
+            field: "color".into()
+        }
+    );
+}
+
+#[test]
+fn unconstrained_alternatives_accept_fields_outside_a_closed_branch() {
+    let closed = json!({"type":"object", "additionalProperties":false});
+    for open in [json!(true), json!({})] {
+        let schema = json!({"anyOf": [closed, open]});
+        let value = json!({"free": 7});
+        crate::validate_value_against_closed_schema("input", &schema, &value).unwrap();
+        assert_eq!(super::support::normalize(&schema, value.clone()), value);
+    }
+}
+
+#[test]
+fn nullable_scalar_branches_do_not_mask_closed_object_fields() {
+    #[derive(Debug, serde::Deserialize)]
+    struct Payload(Value);
+
+    impl crate::McpJsonSchema for Payload {
+        fn json_schema() -> crate::McpSchema {
+            crate::McpSchema::any_of([
+                Option::<String>::json_schema(),
+                schema(json!({
+                    "type": "object",
+                    "properties": {"name": {"x-mcpAliases": ["n"]}},
+                    "required": ["name"],
+                    "additionalProperties": false
+                })),
+            ])
+        }
+    }
+
+    let decode = |value| <Payload as crate::McpToolValue>::from_tool_value("input", value);
+    assert_eq!(decode(Value::Null).unwrap().0, Value::Null);
+    assert_eq!(decode(json!("Ada")).unwrap().0, "Ada");
+    assert_eq!(decode(json!({"n":"Ada"})).unwrap().0, json!({"name":"Ada"}));
+    assert_eq!(
+        decode(json!({"n":"Ada", "extra":1})).unwrap_err(),
+        crate::McpToolError::UnknownField {
+            field: "input.extra".into()
+        }
+    );
+}
+
+#[test]
+fn branches_cannot_reinterpret_decoded_names_or_overwrite_fields() {
+    let schema = json!({
+        "anyOf": [{"properties": {"first": {"x-mcpAliases": ["q"]}}}],
+        "oneOf": [{"properties": {"second": {"x-mcpAliases": ["first"]}}}]
+    });
+    assert_eq!(
+        super::support::normalize(&schema, json!({"q": 1, "second": 2})),
+        json!({"first": 1, "second": 2})
+    );
+    let collision = json!({
+        "anyOf": [{"properties": {"first": {"x-mcpAliases": ["q"]}}}],
+        "oneOf": [{"properties": {"first": {"x-mcpAliases": ["r"]}}}]
+    });
+    assert_eq!(
+        crate::normalize_value_against_schema("input", &collision, json!({"q": 1, "r": 2})),
+        Err(crate::McpToolError::DuplicateField {
+            field: "input.first".into()
+        })
+    );
+}
+
+#[test]
+fn mixed_composites_resolve_each_branch_using_original_names() {
+    #[derive(Debug, serde::Deserialize, PartialEq)]
+    struct Search {
+        term: String,
+        limit: u32,
+        page: u32,
+    }
+
+    impl crate::McpJsonSchema for Search {
+        fn json_schema() -> crate::McpSchema {
+            schema(json!({
+                "anyOf": [{
+                    "properties": {"term": {"x-mcpAliases": ["q"]}},
+                    "required": ["term"]
+                }],
+                "oneOf": [{
+                    "properties": {"limit": {"x-mcpAliases": ["size"]}},
+                    "required": ["q", "limit"]
+                }, {
+                    "required": ["fallback"]
+                }],
+                "allOf": [{
+                    "properties": {"page": {"x-mcpAliases": ["p"]}},
+                    "required": ["page"]
+                }]
+            }))
+        }
+    }
+
+    let decode = |input| <Search as crate::McpToolValue>::from_tool_value("input", input);
+    assert_eq!(
+        decode(json!({"q":"rust", "size":3, "p":2})).unwrap(),
+        Search {
+            term: "rust".into(),
+            limit: 3,
+            page: 2
+        }
+    );
+    assert_eq!(
+        decode(json!({"q":"rust", "size":3, "p":2, "page":3})).unwrap_err(),
+        crate::McpToolError::DuplicateField {
+            field: "input.page".into()
+        }
+    );
 }
 
 #[test]

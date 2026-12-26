@@ -209,6 +209,40 @@ fn schema_allows_null_matches_common_schema_forms() {
 }
 
 #[test]
+fn schema_allows_null_respects_sibling_and_nested_constraints() {
+    use crate::{McpSchema, schema_allows_null};
+
+    assert!(!schema_allows_null(
+        &McpSchema::string().with_enum_values([Value::Null])
+    ));
+    assert!(!schema_allows_null(
+        &McpSchema::null().with_not(McpSchema::null())
+    ));
+    assert!(schema_allows_null(
+        &McpSchema::any().with_not(McpSchema::string())
+    ));
+    assert!(!schema_allows_null(&McpSchema::one_of([
+        McpSchema::any(),
+        McpSchema::null()
+    ])));
+    assert!(schema_allows_null(&McpSchema::one_of([
+        McpSchema::string(),
+        McpSchema::null()
+    ])));
+    assert!(!schema_allows_null(&schema(json!({
+        "type": ["string", "null"],
+        "allOf": [{"const": "red"}]
+    }))));
+    assert!(schema_allows_null(&schema(json!({
+        "type": ["string", "null"],
+        "allOf": [{"minLength": 1}]
+    }))));
+    assert!(!schema_allows_null(&schema(
+        json!({"not": {"minLength": 1}})
+    )));
+}
+
+#[test]
 fn schema_object_rejects_non_object_values() {
     let object = crate::schema_object("input_schema", schema(json!({ "type": "object" })))
         .expect("schema should be accepted");
@@ -315,14 +349,11 @@ fn schema_normalization_covers_composites_aliases_and_collection_items() {
         ]
     });
     assert_eq!(
-        crate::normalize_value_against_schema(&any_of, json!("prepared")),
+        super::support::normalize(&any_of, json!("prepared")),
         json!("ready")
     );
     assert_eq!(
-        crate::normalize_value_against_schema(
-            &json!({ "oneOf": [false, enum_alias] }),
-            json!("prepared")
-        ),
+        super::support::normalize(&json!({ "oneOf": [false, enum_alias] }), json!("prepared")),
         json!("ready")
     );
 
@@ -339,7 +370,7 @@ fn schema_normalization_covers_composites_aliases_and_collection_items() {
         "additionalProperties": enum_alias
     });
     assert_eq!(
-        crate::normalize_value_against_schema(
+        super::support::normalize(
             &object_schema,
             json!({ "alias": "prepared", "extra": "prepared" })
         ),
@@ -348,15 +379,15 @@ fn schema_normalization_covers_composites_aliases_and_collection_items() {
 
     let all_of = json!({ "allOf": [true, object_schema] });
     assert_eq!(
-        crate::normalize_value_against_schema(&all_of, json!({ "wire": "prepared" })),
+        super::support::normalize(&all_of, json!({ "wire": "prepared" })),
         json!({ "rust_name": "ready" })
     );
     assert_eq!(
-        crate::normalize_value_against_schema(&json!({ "items": enum_alias }), json!(["prepared"])),
+        super::support::normalize(&json!({ "items": enum_alias }), json!(["prepared"])),
         json!(["ready"])
     );
     assert_eq!(
-        crate::normalize_value_against_schema(
+        super::support::normalize(
             &json!({ "prefixItems": [enum_alias] }),
             json!(["prepared", "unchanged"])
         ),
@@ -372,10 +403,7 @@ fn schema_normalization_covers_composites_aliases_and_collection_items() {
         json!([]),
     ] {
         let schema = json!({ "anyOf": [true] });
-        assert_eq!(
-            crate::normalize_value_against_schema(&schema, value.clone()),
-            value
-        );
+        assert_eq!(super::support::normalize(&schema, value.clone()), value);
     }
 }
 

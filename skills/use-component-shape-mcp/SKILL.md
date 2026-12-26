@@ -90,7 +90,11 @@ names for required keys that have no schema in `properties`.
 Distinguish `anyOf` and `oneOf` object branches with required keys. Test shared
 aliases against each branch because the first branch that passes closed-object
 checks determines how the decoder resolves them.
-Test aliases in sibling `properties` alongside aliases within `allOf` branches.
+Test aliases across sibling `properties`, `anyOf`, `oneOf` and `allOf` entries.
+Verify that branch selection uses the original field names and that two keys
+decoding to the same field produce `DuplicateField`.
+Check that explicit null satisfies every constraint, including exactly one
+branch of `oneOf`.
 
 For an untyped handler, convert `McpToolCall` with `into_arguments()`,
 consume fields through the typed `take_*` helpers, and call `finish()?` to
@@ -113,6 +117,7 @@ Keep static schema descriptors as descriptive metadata; runtime rules execute
 through Koruma. Shared core metadata remains independent of protocol and GPUI.
 Use `apply_validation_schema_hints` to combine length, nonempty, and range rules.
 The strictest bounds for each keyword apply regardless of rule order.
+Check custom schemas with whole-number length limits such as `3.0` too.
 
 ## Enforce schema and result rules
 
@@ -133,6 +138,8 @@ Use `McpToolRegistry` when tool definitions and handlers are assembled
 independently from a server. Clone the registry to share handler allocations
 and install it in `McpServer::from_tool_registry`. Keep resources, prompts,
 server identity, and transport lifecycle in `McpServer`.
+Set application-specific `_meta` entries on handler results. Leave
+`io.modelcontextprotocol/serverInfo` to the server.
 
 For local calls, use `call_tool_async` from async code. Blocking `call_tool`
 finishes synchronous results and input errors inline, and starts a worker
@@ -146,7 +153,8 @@ Call `build()?` on a builder when the caller owns transport. Call
 `serve_stdio().await` in an async application or `serve_stdio_blocking()` at a
 synchronous binary boundary. The blocking method creates a Tokio runtime.
 Use `McpStdioSmokeClient` only for process-level tests over real
-stdin and stdout.
+stdin and stdout. Send custom `_meta` fields with `request` and use `stderr()`
+for live diagnostics.
 
 ## Coordinate changes
 

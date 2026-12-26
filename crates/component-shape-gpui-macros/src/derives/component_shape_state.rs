@@ -32,7 +32,7 @@ fn inferred_state_type(input: &DeriveInput) -> Result<Type> {
 
 fn expand(input: DeriveInput) -> Result<TokenStream> {
     let ident = &input.ident;
-    let (meta, has_shape_attr) = parse_meta(&input.attrs)?;
+    let (mut meta, has_shape_attr) = parse_meta(&input.attrs)?;
     let state = match meta.state().cloned() {
         Some(state) => state,
         None if has_shape_attr => inferred_state_type(&input)?,
@@ -64,12 +64,10 @@ fn expand(input: DeriveInput) -> Result<TokenStream> {
         &input.generics,
         &state,
     );
-    let inferred_component_type: Type = if input.generics.params.is_empty() {
-        syn::parse_quote!(#ident)
-    } else {
-        syn::parse2(quote! { #ident #ty_generics })?
-    };
-    let render_component = meta.component().unwrap_or(&inferred_component_type);
+    if meta.component().is_none() {
+        let inferred_component = syn::parse2(quote! { #ident #ty_generics })?;
+        meta.set_component(inferred_component, ident)?;
+    }
     let render_component_adapter_ident = format_ident!("__{}RenderComponent", ident);
     let (render_component_assoc, render_component_adapter) =
         ComponentShapeMetadata::render_component_tokens(
@@ -78,7 +76,7 @@ fn expand(input: DeriveInput) -> Result<TokenStream> {
             &input.vis,
             &render_component_adapter_ident,
             &state,
-            Some(render_component),
+            meta.component(),
             &input.generics,
         )?;
     let metadata_impl_items = meta.metadata_impl_tokens(&component_shape_crate);
@@ -264,6 +262,22 @@ mod tests {
         let compact = compact_tokens(&expanded.to_string());
 
         assert!(compact.contains("typeState=TagsInputState"));
+    }
+
+    #[test]
+    fn derive_publishes_render_capability_for_inferred_component() {
+        let input: DeriveInput = syn::parse_quote! {
+            #[gpui_component_shape(value = String)]
+            struct TextInput;
+        };
+
+        let expanded = expand(input).unwrap();
+        let compact = compact_tokens(&expanded.to_string());
+
+        assert!(compact.contains("constRENDERS:bool=true;"));
+        assert!(
+            compact.contains(".with_render(::component_shape_gpui::RenderCapability::Component)")
+        );
     }
 
     #[test]

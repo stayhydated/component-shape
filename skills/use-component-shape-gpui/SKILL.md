@@ -53,8 +53,9 @@ impl TextInput {
 
 The derive infers `TextInputState`. Set `state = path::State` for another
 name, and set `new = ...` when construction should not call
-`State::new(window, cx)`. The rendered component must provide the constructor
-selected by the render contract.
+`State::new(window, cx)`. The derive renders with `TextInput` by default and
+publishes `RenderCapability::Component`. Set `component = path::Component` to
+select another type with a matching `new` constructor.
 
 For external types:
 

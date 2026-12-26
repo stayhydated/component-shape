@@ -25,6 +25,11 @@ The common definition helpers cover static integrations:
 Use async resource, prompt, or tool handlers when the application must await
 I/O.
 
+To return application metadata such as a resource revision, set `meta` on the
+handler result. The server passes those entries through in `_meta` on tool,
+resource and prompt responses. It always supplies its own
+`io.modelcontextprotocol/serverInfo` value.
+
 ## Exchange dates and instants
 
 Enable `component-shape-mcp/jiff` for typed temporal fields. Use
@@ -53,6 +58,12 @@ with piped stdin, stdout, and stderr. Exercise discovery, listing, resource
 reads, and tool calls through the client. Use
 `tool_call_structured_content` to read structured output without depending on
 the protocol field spelling.
+
+For a custom request, put extra metadata in the `_meta` object in `params`.
+The smoke client sets the protocol version, client identity and capabilities.
+Call `stderr()` to inspect the output captured so far, even while the child
+process is running. Call `shutdown(timeout)` to close stdin and bound the wait
+for a graceful exit.
 
 Keep these tests at the application boundary. Use focused schema, decoding, and
 registration tests for library-level behavior.
