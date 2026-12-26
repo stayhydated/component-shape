@@ -66,6 +66,7 @@ pub fn apply_validation_schema_metadata(
 
 /// Reflect supported literal validation parameters into a JSON Schema object.
 /// Length, nonempty and range hints preserve stricter bounds in any order.
+/// This includes integral length limits expressed as JSON numbers such as 3.0.
 /// Inclusive and exclusive range keywords apply together.
 pub fn apply_validation_schema_hints(object: &mut Map<String, Value>, rules: &[McpValidationRule]) {
     for rule in rules {
@@ -93,21 +94,16 @@ fn apply_length_bounds(object: &mut Map<String, Value>, min: Option<u64>, max: O
         Some("array") => ("minItems", "maxItems"),
         _ => return,
     };
-    if let Some(min) = min
-        && object
-            .get(min_key)
-            .and_then(Value::as_u64)
-            .is_none_or(|old| min > old)
-    {
-        object.insert(min_key.to_string(), Value::from(min));
+    if let Some(min) = min {
+        tighten_bound(
+            object,
+            min_key,
+            Value::from(min),
+            std::cmp::Ordering::Greater,
+        );
     }
-    if let Some(max) = max
-        && object
-            .get(max_key)
-            .and_then(Value::as_u64)
-            .is_none_or(|old| max < old)
-    {
-        object.insert(max_key.to_string(), Value::from(max));
+    if let Some(max) = max {
+        tighten_bound(object, max_key, Value::from(max), std::cmp::Ordering::Less);
     }
 }
 
@@ -145,13 +141,22 @@ fn apply_range_validation_schema_hint(rule: McpValidationRule, object: &mut Map<
         } else {
             inclusive
         };
-        if let Some(current) = object.get(keyword).and_then(number_order_key)
-            && number_order_key(&bound).and_then(|key| key.partial_cmp(&current)) != Some(stronger)
-        {
-            continue;
-        }
-        object.insert(keyword.to_string(), bound);
+        tighten_bound(object, keyword, bound, stronger);
     }
+}
+
+fn tighten_bound(
+    object: &mut Map<String, Value>,
+    keyword: &str,
+    bound: Value,
+    stronger: std::cmp::Ordering,
+) {
+    if let Some(current) = object.get(keyword).and_then(number_order_key)
+        && number_order_key(&bound).and_then(|key| key.partial_cmp(&current)) != Some(stronger)
+    {
+        return;
+    }
+    object.insert(keyword.to_string(), bound);
 }
 
 // Binary64 can round distinct integers above 2^53 to the same value. Break

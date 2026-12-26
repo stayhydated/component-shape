@@ -110,6 +110,7 @@ Keep static schema descriptors as descriptive metadata; runtime rules execute
 through Koruma. Shared core metadata remains independent of protocol and GPUI.
 Use `apply_validation_schema_hints` to combine length, nonempty, and range rules.
 The strictest bounds for each keyword apply regardless of rule order.
+Check custom schemas with whole-number length limits such as `3.0` too.
 
 ## Enforce schema and result rules
 

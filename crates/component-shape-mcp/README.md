@@ -31,6 +31,7 @@ Requires Rust 1.100 or newer. The transport uses RMCP 3.13.
 - Register typed handlers, or execute Koruma rules before dispatch with
   `add_koruma_tool` and `add_koruma_tool_async`.
   Length and range hints preserve stricter string, array, and numeric bounds.
+  This includes whole-number length limits written as `3.0`.
 - Use `call_tool` for blocking calls. It handles synchronous results and
   rejected inputs inline. Only an accepted async call needs a worker thread.
   In async code, use `call_tool_async` to await the handler directly.
