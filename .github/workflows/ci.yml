@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1.101.0
       - name: Install Taplo and ShellCheck
-        uses: taiki-e/install-action@v2.91.0
+        uses: taiki-e/install-action@v2.91.9
         with:
           tool: "taplo@0.10.0,shellcheck@0.12.0"
           checksum: true
@@ -33,9 +33,9 @@ jobs:
       - name: Check TOML formatting
         run: taplo fmt --check
       - name: Check Markdown
-        uses: rvben/rumdl@v0.4.2
+        uses: rvben/rumdl@v0.4.4
         with:
-          version: "0.4.2"
+          version: "0.4.4"
           command: check
           path: "."
           fail-on-error: "true"
@@ -45,9 +45,9 @@ jobs:
         uses: crate-ci/typos@v1.53.0
         with:
           write_changes: false
-      - uses: cargo-bins/cargo-binstall@v1.29.0
+      - uses: cargo-bins/cargo-binstall@v1.31.0
         with:
-          version: "1.29.0"
+          version: "1.31.0"
       - name: Install derive sorter
         run: cargo binstall cargo-sort-derives --version '=0.16.0' --locked --no-confirm
       - name: Check derive order
@@ -82,7 +82,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.101.0
       - uses: mozilla-actions/sccache-action@v0.0.11
         with:
-          version: "v0.21.0"
+          version: "v0.23.0"
       - name: Run isolated consumer feature cases
         run: .github/scripts/check-features.sh
 
@@ -97,10 +97,10 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: mozilla-actions/sccache-action@v0.0.11
         with:
-          version: "v0.21.0"
-      - uses: cargo-bins/cargo-binstall@v1.29.0
+          version: "v0.23.0"
+      - uses: cargo-bins/cargo-binstall@v1.31.0
         with:
-          version: "1.29.0"
+          version: "1.31.0"
       - name: Install publication Dioxus CLI
         run: cargo binstall dioxus-cli --version '=0.7.12' --locked --no-confirm
       - name: Check locked site dependency graph
@@ -135,7 +135,7 @@ jobs:
       - name: Setup sccache
         uses: mozilla-actions/sccache-action@v0.0.11
         with:
-          version: "v0.21.0"
+          version: "v0.23.0"
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
@@ -181,7 +181,7 @@ jobs:
       - name: Setup sccache
         uses: mozilla-actions/sccache-action@v0.0.11
         with:
-          version: "v0.21.0"
+          version: "v0.23.0"
 
       - name: Install Linux dependencies
         uses: ./.github/actions/install-linux-deps
@@ -202,7 +202,7 @@ jobs:
       - name: Setup sccache
         uses: mozilla-actions/sccache-action@v0.0.11
         with:
-          version: "v0.21.0"
+          version: "v0.23.0"
 
       - name: Install Linux dependencies
         uses: ./.github/actions/install-linux-deps
@@ -223,7 +223,7 @@ jobs:
       - name: Setup sccache
         uses: mozilla-actions/sccache-action@v0.0.11
         with:
-          version: "v0.21.0"
+          version: "v0.23.0"
 
       - name: Install Linux dependencies
         uses: ./.github/actions/install-linux-deps
@@ -240,9 +240,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1.101.0
-      - uses: cargo-bins/cargo-binstall@v1.29.0
+      - uses: cargo-bins/cargo-binstall@v1.31.0
         with:
-          version: "1.29.0"
+          version: "1.31.0"
       - name: Install pinned dependency usage checker
         run: cargo binstall cargo-machete --version '=0.10.1' --locked --no-confirm
       - name: Check dependency usage
@@ -263,14 +263,14 @@ jobs:
       - name: Setup sccache
         uses: mozilla-actions/sccache-action@v0.0.11
         with:
-          version: "v0.21.0"
+          version: "v0.23.0"
 
       - name: Install Linux dependencies
         uses: ./.github/actions/install-linux-deps
 
-      - uses: cargo-bins/cargo-binstall@v1.29.0
+      - uses: cargo-bins/cargo-binstall@v1.31.0
         with:
-          version: "1.29.0"
+          version: "1.31.0"
 
       - name: Install cargo-llvm-cov
         shell: bash
@@ -319,7 +319,7 @@ jobs:
       - name: Setup sccache
         uses: mozilla-actions/sccache-action@v0.0.11
         with:
-          version: "v0.21.0"
+          version: "v0.23.0"
 
       - name: Install Linux dependencies
         uses: ./.github/actions/install-linux-deps
