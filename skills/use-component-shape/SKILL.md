@@ -36,7 +36,7 @@ are:
 - Use `RustPath`, `RustType`, and `RustExpr` to preserve validated Rust
   syntax.
 - Propagate `ImportSet::try_to_token_stream` errors for caller-supplied
-  import paths and aliases.
+  import paths and aliases. Keep generic arguments out of import paths.
 - Normalize framework events into `ValueChange::Unchanged`,
   `ValueChange::Set`, or `ValueChange::Clear`.
 

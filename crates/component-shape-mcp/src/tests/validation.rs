@@ -404,6 +404,14 @@ fn length_hints_keep_the_strongest_bounds_in_either_order() {
     let loose = rule("LenValidation", LOOSE);
     let tight = rule("LenValidation", TIGHT);
     let nonempty = rule("NonEmptyValidation", &[]);
+    for mut schema in [
+        json!({"type":"string", "minLength":3.0, "maxLength":3.0}),
+        json!({"type":"array", "minItems":3.0, "maxItems":3.0}),
+    ] {
+        let original = schema.clone();
+        crate::apply_validation_schema_hints(schema.as_object_mut().unwrap(), &[tight]);
+        assert_eq!(schema, original);
+    }
     for rules in [[tight, loose], [loose, tight]] {
         let mut array = <[u32; 3]>::json_schema();
         crate::apply_validation_schema_hints(array.as_object_mut().unwrap(), &rules);

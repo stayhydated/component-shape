@@ -1,5 +1,5 @@
 use std::{
-    io::{BufRead as _, BufReader, Read as _, Write as _},
+    io::{BufRead as _, BufReader, Write as _},
     process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Stdio},
     sync::{Arc, Mutex},
     thread,
@@ -107,11 +107,11 @@ impl StderrSnapshot {
         Self(String::new())
     }
 
-    fn from_stderr(stderr: &Arc<Mutex<String>>) -> Self {
+    fn from_stderr(stderr: &Arc<Mutex<Vec<u8>>>) -> Self {
         Self(
             stderr
                 .lock()
-                .map(|stderr| stderr.clone())
+                .map(|stderr| String::from_utf8_lossy(&stderr).into_owned())
                 .unwrap_or_else(|error| format!("stderr capture lock failed: {error}")),
         )
     }
@@ -138,7 +138,7 @@ pub struct McpStdioSmokeClient {
     child: Child,
     stdin: Option<ChildStdin>,
     stdout: BufReader<ChildStdout>,
-    stderr: Arc<Mutex<String>>,
+    stderr: Arc<Mutex<Vec<u8>>>,
     next_request_id: u64,
 }
 
@@ -212,6 +212,9 @@ impl McpStdioSmokeClient {
     }
 
     /// Send a raw JSON-RPC request and return the response `result`.
+    ///
+    /// The client keeps caller-supplied `_meta` entries and sets its own
+    /// protocol version, client identity and capabilities.
     pub fn request(
         &mut self,
         method: &str,
@@ -220,17 +223,26 @@ impl McpStdioSmokeClient {
         let id = self.next_request_id;
         self.next_request_id = self.next_request_id.saturating_add(1);
         if let Some(params) = params.as_object_mut() {
-            params.insert(
-                "_meta".to_string(),
+            let mut meta = match params.remove("_meta") {
+                Some(Value::Object(meta)) => meta,
+                _ => Default::default(),
+            };
+            meta.insert(
+                "io.modelcontextprotocol/protocolVersion".into(),
+                json!(MCP_PROTOCOL_VERSION),
+            );
+            meta.insert(
+                "io.modelcontextprotocol/clientCapabilities".into(),
+                json!({}),
+            );
+            meta.insert(
+                "io.modelcontextprotocol/clientInfo".into(),
                 json!({
-                    "io.modelcontextprotocol/protocolVersion": MCP_PROTOCOL_VERSION,
-                    "io.modelcontextprotocol/clientCapabilities": {},
-                    "io.modelcontextprotocol/clientInfo": {
-                        "name": "component-shape-mcp-stdio-smoke",
-                        "version": env!("CARGO_PKG_VERSION"),
-                    },
+                    "name": "component-shape-mcp-stdio-smoke",
+                    "version": env!("CARGO_PKG_VERSION"),
                 }),
             );
+            params.insert("_meta".into(), Value::Object(meta));
         }
         self.write_message(json!({
             "jsonrpc": "2.0",
@@ -247,7 +259,7 @@ impl McpStdioSmokeClient {
         timeout: Duration,
     ) -> Result<Option<ExitStatus>, McpStdioSmokeError> {
         self.stdin.take();
-        let deadline = Instant::now() + timeout;
+        let started = Instant::now();
         loop {
             match self
                 .child
@@ -255,7 +267,7 @@ impl McpStdioSmokeClient {
                 .map_err(|source| McpStdioSmokeError::Wait { source })?
             {
                 Some(status) => return Ok(Some(status)),
-                None if Instant::now() >= deadline => {
+                None if started.elapsed() >= timeout => {
                     self.child
                         .kill()
                         .map_err(|source| McpStdioSmokeError::Kill { source })?;
@@ -270,7 +282,8 @@ impl McpStdioSmokeClient {
         }
     }
 
-    /// Return currently captured stderr text.
+    /// Return currently captured stderr, including output from a running server.
+    /// Invalid or incomplete UTF-8 is shown with replacement characters.
     pub fn stderr(&self) -> StderrSnapshot {
         StderrSnapshot::from_stderr(&self.stderr)
     }
@@ -360,16 +373,23 @@ pub fn tool_call_structured_content(result: &Value) -> Option<&Value> {
         .or_else(|| result.get("structured_content"))
 }
 
-fn capture_stderr(stderr: impl std::io::Read + Send + 'static) -> Arc<Mutex<String>> {
-    let output = Arc::new(Mutex::new(String::new()));
+fn capture_stderr(mut stderr: impl std::io::Read + Send + 'static) -> Arc<Mutex<Vec<u8>>> {
+    let output = Arc::new(Mutex::new(Vec::new()));
     let output_for_thread = Arc::clone(&output);
     thread::spawn(move || {
-        let mut stderr = BufReader::new(stderr);
-        let mut captured = String::new();
-        if stderr.read_to_string(&mut captured).is_ok()
-            && let Ok(mut output) = output_for_thread.lock()
-        {
-            *output = captured;
+        let mut buffer = [0; 4096];
+        loop {
+            match stderr.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(count) => {
+                    let Ok(mut output) = output_for_thread.lock() else {
+                        break;
+                    };
+                    output.extend_from_slice(&buffer[..count]);
+                },
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => break,
+            }
         }
     });
     output
@@ -554,6 +574,59 @@ printf '%s\n' '{"jsonrpc":"2.0","id":6,"result":{"resultType":"complete","struct
             closed.request("example", json!({})),
             Err(McpStdioSmokeError::MissingPipe("stdin"))
         ));
+    }
+
+    #[test]
+    fn requests_keep_caller_metadata_and_supply_client_identity() {
+        let mut client = spawn_shell(
+            r#"read -r request; printf '{"jsonrpc":"2.0","id":1,"result":%s}\n' "$request""#,
+        );
+        let request = client
+            .request(
+                "echo",
+                json!({"_meta": {
+                    "example.org/locale": "en",
+                    "io.modelcontextprotocol/protocolVersion": "old"
+                }}),
+            )
+            .unwrap();
+        let meta = &request["params"]["_meta"];
+        assert_eq!(meta["example.org/locale"], "en");
+        assert_eq!(
+            meta["io.modelcontextprotocol/protocolVersion"],
+            crate::MCP_PROTOCOL_VERSION
+        );
+        assert_eq!(
+            meta["io.modelcontextprotocol/clientInfo"]["name"],
+            "component-shape-mcp-stdio-smoke"
+        );
+    }
+
+    #[test]
+    fn stderr_includes_diagnostics_while_the_server_is_running() {
+        let mut client = spawn_shell(
+            r#"
+read request
+printf 'server detail' >&2
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{}}'
+read next
+"#,
+        );
+        client.discover().unwrap();
+        let start = std::time::Instant::now();
+        while client.stderr().as_str() != "server detail" {
+            assert!(
+                start.elapsed() < Duration::from_secs(5),
+                "missing live stderr"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn shutdown_accepts_timeouts_larger_than_an_instant_can_hold() {
+        let mut client = spawn_shell("cat >/dev/null");
+        assert!(client.shutdown(Duration::MAX).unwrap().unwrap().success());
     }
 
     #[test]

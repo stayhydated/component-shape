@@ -82,9 +82,17 @@ When several `anyOf` or `oneOf` branches describe objects or arrays, the decoder
 uses the first branch that passes closed-object checks to resolve aliases.
 For example, if only the second array branch accepts the first row, its aliases
 apply to every row. Use distinct required keys to distinguish branches.
-The decoder also resolves aliases declared in `properties` beside a branch
-keyword such as `allOf`.
-These checks do not enforce every JSON Schema constraint or `oneOf` exclusivity.
+When a schema contains both `anyOf` and `oneOf`, the decoder selects each
+branch from the original field names. It also applies aliases from sibling
+`allOf` and `properties` entries. A nested nullable string branch cannot match
+an object. An explicit `true` or `{}` branch accepts any value. If two keys
+decode to the same field, the decoder reports `DuplicateField`.
+
+For explicit null, the decoder checks `type`, `enum`, `const`, `not` and
+composition constraints together. For example, adding `"enum": ["red"]` to
+a nullable string schema excludes null. Exactly one `oneOf` alternative must
+accept null. The object and array checks do not enforce full JSON Schema
+validation or `oneOf` exclusivity.
 
 An open object can require a key such as `id` without listing it in
 `properties`. Supply that key by its exact name. Declare a property schema

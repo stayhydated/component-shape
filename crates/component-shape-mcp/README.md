@@ -27,10 +27,14 @@ Requires Rust 1.100 or newer. The transport uses RMCP 3.13.
   Use `tuple_schema([])` when only an empty array is valid.
   For competing object or array branches in `anyOf` and `oneOf`, aliases follow
   the first branch that passes closed-object checks.
-  Aliases in `properties` alongside `allOf` also apply.
+  The decoder uses the original field names across sibling `anyOf`, `oneOf`,
+  `allOf`, and `properties` keywords. Two keys that decode to the same field
+  produce a duplicate-field error.
+  Explicit null must satisfy all supported constraints in the schema.
 - Register typed handlers, or execute Koruma rules before dispatch with
   `add_koruma_tool` and `add_koruma_tool_async`.
   Length and range hints preserve stricter string, array, and numeric bounds.
+  This includes whole-number length limits written as `3.0`.
 - Use `call_tool` for blocking calls. It handles synchronous results and
   rejected inputs inline. Only an accepted async call needs a worker thread.
   In async code, use `call_tool_async` to await the handler directly.
@@ -38,6 +42,9 @@ Requires Rust 1.100 or newer. The transport uses RMCP 3.13.
   references and no external retrieval. Formats remain annotations.
 - Compose tools, resources, and prompts through `McpServer`; serve stdio at the
   application's synchronous or asynchronous boundary.
+  Protocol responses retain handler `_meta` entries alongside the server identity.
+- Use `McpStdioSmokeClient::request` to send application `_meta` entries and
+  `stderr()` to inspect diagnostics while the server runs.
 
 See the [API reference][api] for schema semantics, domain-issue conversion, and
 server lifecycle details.

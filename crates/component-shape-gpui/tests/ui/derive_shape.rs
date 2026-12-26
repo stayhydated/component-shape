@@ -1,7 +1,7 @@
 use component_shape_gpui::{
-    ComponentShapeFor, ComponentShapeMetadata as _, ComponentSuffix, GpuiComponentShape,
-    GpuiComponentShapeFor, GpuiComponentStateValueBinding, GpuiComponentValueBinding,
-    McpInputShape, McpPrimitiveKind, ValueChange,
+    ComponentShapeFor, ComponentShapeMetadata as _, ComponentSuffix, GpuiComponentRender,
+    GpuiComponentShape, GpuiComponentShapeFor, GpuiComponentStateValueBinding,
+    GpuiComponentValueBinding, McpInputShape, McpPrimitiveKind, ValueChange,
 };
 
 pub struct InferredInputState;
@@ -36,6 +36,11 @@ impl GpuiComponentStateValueBinding<String> for InferredInputState {
     value_binding
 )]
 pub struct InferredInput;
+
+const _: () = {
+    assert!(<InferredInput as GpuiComponentShape>::RenderComponent::RENDERS);
+    assert!(InferredInput::CAPABILITIES.render_component());
+};
 
 impl InferredInput {
     pub fn new(_entity: &gpui_kit::Entity<InferredInputState>) -> impl gpui_kit::IntoElement {
