@@ -39,6 +39,10 @@ The derive infers `TextInputState` from the component name. Set
 `state = path::State` for another name or location. By default, generated
 construction calls `State::new(window, cx)`.
 
+The derive uses `TextInput::new` to render the state and publishes
+`RenderCapability::Component`. Set `component = path::Component` to use another
+type for rendering.
+
 ## Wrap external component types
 
 Use `component_shape!` when the state or rendered component belongs to another

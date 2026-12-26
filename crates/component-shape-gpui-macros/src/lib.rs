@@ -9,6 +9,9 @@ use proc_macro::TokenStream;
 /// default the derive calls `<State>::new(window, cx)`. Override the constructor
 /// with `new = ...`, a closure, or a direct constructor expression.
 ///
+/// The derive uses the annotated type to render the state unless you specify
+/// `component = path::Component`. Both forms publish `RenderCapability::Component`.
+///
 /// `value = ...` or `values(...)` publish exact supported value types. For
 /// `value_binding` shapes, value compatibility may also be inferred from
 /// `State: GpuiComponentStateValueBinding<T>`.
