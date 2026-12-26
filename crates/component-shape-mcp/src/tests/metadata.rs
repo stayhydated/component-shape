@@ -188,6 +188,7 @@ fn tool_definition_accepts_valid_name() {
     assert_eq!(name.to_string(), "good-name");
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn tool_definition_for_input_uses_typed_schema() {
     #[derive(crate::McpToolInput)]
@@ -205,6 +206,7 @@ fn tool_definition_for_input_uses_typed_schema() {
     assert_eq!(tool.input_schema["properties"]["value"]["type"], "string");
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn tool_definition_for_input_accepts_typed_metadata() {
     #[derive(crate::McpToolInput)]
@@ -289,6 +291,7 @@ fn server_accepts_owned_metadata() {
     assert_eq!(server.server_version, "1.2.3");
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn typed_tool_metadata_arguments_and_ranges_expose_adapters() {
     #[derive(crate::McpToolInput)]

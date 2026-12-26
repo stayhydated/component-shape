@@ -1,12 +1,15 @@
 use super::*;
+#[cfg(feature = "derive")]
 use koruma_collection::numeric::RangeValidation;
 
+#[cfg(feature = "derive")]
 #[derive(::koruma::Koruma, crate::McpToolInput)]
 struct BoundedArgs {
     #[koruma(RangeValidation::<_>.min(1).max(5))]
     count: u32,
 }
 
+#[cfg(feature = "derive")]
 fn definition(name: &str) -> crate::McpTypedTool<BoundedArgs> {
     crate::tool_definition_for_input::<BoundedArgs>(
         name,
@@ -17,6 +20,7 @@ fn definition(name: &str) -> crate::McpTypedTool<BoundedArgs> {
     .expect("paired tool definition")
 }
 
+#[cfg(feature = "derive")]
 fn response(args: BoundedArgs) -> crate::ToolCallResult {
     assert!(
         (1..=5).contains(&args.count),
@@ -25,6 +29,7 @@ fn response(args: BoundedArgs) -> crate::ToolCallResult {
     crate::tool_structured_result(json!(args.count))
 }
 
+#[cfg(feature = "derive")]
 fn assert_validation(result: crate::ToolCallResult) {
     assert_eq!(result.is_error, Some(true));
     let error = result.structured_content.expect("structured failure");
@@ -33,6 +38,7 @@ fn assert_validation(result: crate::ToolCallResult) {
     assert_eq!(error["error"]["details"][0]["scope"], "field");
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn koruma_registry_decodes_then_validates_before_sync_dispatch() {
     let mut registry = crate::McpToolRegistry::new();
@@ -62,6 +68,7 @@ fn koruma_registry_decodes_then_validates_before_sync_dispatch() {
     );
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn koruma_server_builder_validates_before_async_future_creation_and_checks_outputs() {
     let server = crate::McpServer::builder("bounded", "1")
@@ -109,6 +116,7 @@ fn koruma_server_builder_validates_before_async_future_creation_and_checks_outpu
     );
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn koruma_validation_is_enforced_over_the_mcp_protocol() {
     let runtime = tokio::runtime::Builder::new_current_thread()

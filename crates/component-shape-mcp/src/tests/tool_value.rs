@@ -44,6 +44,7 @@ fn tool_value_trait_pairs_schema_and_strict_decode() {
     assert_eq!(value, None);
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn tool_value_trait_enforces_closed_object_schema_before_serde() {
     #[derive(Debug, serde::Deserialize, crate::McpJsonSchema, PartialEq)]
@@ -110,6 +111,7 @@ fn tool_value_trait_enforces_closed_object_schema_before_serde() {
     );
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn tool_value_trait_normalizes_mcp_enum_aliases_before_serde() {
     #[derive(Debug, serde::Deserialize, crate::McpJsonSchema, PartialEq)]
@@ -125,6 +127,7 @@ fn tool_value_trait_normalizes_mcp_enum_aliases_before_serde() {
     assert_eq!(value, IssueState::InReview);
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn tool_value_trait_applies_string_keyed_object_value_schemas() {
     #[derive(Debug, serde::Deserialize, crate::McpJsonSchema, PartialEq)]
@@ -436,6 +439,7 @@ fn composite_aliases_follow_the_first_branch_that_accepts_the_fields() {
     assert_eq!(array.0, json!([{"second": 1}, {"second": 2}]));
 }
 
+#[cfg(feature = "derive")]
 #[test]
 fn documented_any_newtype_accepts_explicit_null() {
     /// Arbitrary JSON supplied by the caller.

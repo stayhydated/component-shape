@@ -63,7 +63,12 @@ impl McpToolRegistry {
     /// returns structured issues without invoking the handler. Successful
     /// results still pass the advertised output-schema checks.
     ///
+    /// The example uses the default `derive` feature.
+    ///
     /// ```
+    /// # fn main() -> Result<(), component_shape_mcp::McpToolError> {
+    /// # #[cfg(feature = "derive")]
+    /// # {
     /// use koruma_collection::numeric::RangeValidation;
     ///
     /// #[derive(koruma::Koruma, component_shape_mcp::McpToolInput)]
@@ -72,7 +77,6 @@ impl McpToolRegistry {
     ///     #[koruma(RangeValidation::<_>.min(1).max(5))]
     ///     count: u32,
     /// }
-    /// # fn main() -> Result<(), component_shape_mcp::McpToolError> {
     /// let mut tools = component_shape_mcp::McpToolRegistry::new();
     /// let definition = component_shape_mcp::tool_definition_for_input::<BatchArgs>(
     ///     "batch", None, None, None,
@@ -85,6 +89,7 @@ impl McpToolRegistry {
     /// assert_eq!(tools.call_tool("batch", Some(
     ///     component_shape_mcp::serde_json::json!({ "count": 0 }),
     /// )).is_error, Some(true));
+    /// # }
     /// # Ok(())
     /// # }
     /// ```
