@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use proc_macro2::TokenStream;
 use quote::quote;
+use syn::parse::Parser as _;
 
 /// The alias applied to an imported item.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -77,7 +78,8 @@ impl ImportSet {
     /// # Errors
     ///
     /// Returns a [`syn::Error`] for an invalid parent path, item name, or
-    /// rename alias. Bare imports are skipped.
+    /// rename alias. Import paths cannot contain generic arguments.
+    /// Bare imports are skipped.
     pub fn try_to_token_stream(&self) -> syn::Result<TokenStream> {
         let mut grouped: BTreeMap<&str, Vec<(&'static str, Option<&Alias>)>> = BTreeMap::new();
 
@@ -95,12 +97,14 @@ impl ImportSet {
                 continue;
             }
 
-            let parent_path: syn::Path = syn::parse_str(parent).map_err(|err| {
-                syn::Error::new(
-                    proc_macro2::Span::call_site(),
-                    format!("invalid import parent path `{parent}`: {err}"),
-                )
-            })?;
+            let parent_path = syn::Path::parse_mod_style
+                .parse_str(parent)
+                .map_err(|err| {
+                    syn::Error::new(
+                        proc_macro2::Span::call_site(),
+                        format!("invalid import parent path `{parent}`: {err}"),
+                    )
+                })?;
 
             let mut item_tokens = Vec::with_capacity(items.len());
             for &(name, alias) in items {
@@ -221,6 +225,24 @@ mod tests {
     }
 
     #[test]
+    fn rejects_generic_arguments_in_import_parents() {
+        for path in [
+            "module::Input<String>::Item",
+            "module::Input::<String>::Item",
+        ] {
+            let mut imports = ImportSet::default();
+            imports.add(ImportItem::path(path));
+            let error = imports
+                .try_to_token_stream()
+                .expect_err("use paths cannot have generic arguments");
+            assert!(
+                error.to_string().contains("invalid import parent path"),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
     fn reports_invalid_item_names() {
         for name in ["module::bad-name", "module::", "module::123", "module::fn"] {
             let mut imports = ImportSet::default();
@@ -248,13 +270,17 @@ mod tests {
     #[test]
     fn preserves_grouped_self_and_raw_identifiers() {
         let mut imports = ImportSet::default();
+        imports.add(ImportItem::path("::std::fmt::Debug"));
         imports.add(ImportItem::path("module::self"));
         imports.add(ImportItem::aliased(
             "module::r#type",
             Alias::Rename("r#match"),
         ));
         let tokens = imports.try_to_token_stream().expect("valid imports");
-        assert_eq!(compact(tokens), "usemodule::{r#typeasr#match,self};");
+        assert_eq!(
+            compact(tokens),
+            "use::std::fmt::Debug;usemodule::{r#typeasr#match,self};"
+        );
     }
 
     #[test]

@@ -49,7 +49,8 @@ macro's diagnostic path instead of replacing invalid input with a default shape.
 When generating `use` statements from caller input, propagate
 `imports.try_to_token_stream()?` from an `imports::ImportSet`. This reports
 invalid parent paths, item names, and rename aliases. Use `to_token_stream()`
-only for known-good imports.
+only for known-good imports. Import `widgets::Input` and write `Input<String>`
+at the use site. Rust import paths cannot contain generic arguments.
 
 The [API reference](https://docs.rs/component-shape-codegen/) covers imports,
 assertion tokens, MCP metadata, and span helpers. For framework-neutral metadata
