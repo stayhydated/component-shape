@@ -28,6 +28,7 @@ Requires Rust 1.100 or newer. The transport uses RMCP 3.13.
   For competing object or array branches in `anyOf` and `oneOf`, aliases follow
   the first branch that passes closed-object checks.
   Aliases in `properties` alongside `allOf` also apply.
+  Explicit null must satisfy all supported constraints in the schema.
 - Register typed handlers, or execute Koruma rules before dispatch with
   `add_koruma_tool` and `add_koruma_tool_async`.
   Length and range hints preserve stricter string, array, and numeric bounds.

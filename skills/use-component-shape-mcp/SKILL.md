@@ -88,6 +88,8 @@ Distinguish `anyOf` and `oneOf` object branches with required keys. Test shared
 aliases against each branch because the first branch that passes closed-object
 checks determines how the decoder resolves them.
 Test aliases in sibling `properties` alongside aliases within `allOf` branches.
+Check that explicit null satisfies every constraint, including exactly one
+branch of `oneOf`.
 
 For an untyped handler, convert `McpToolCall` with `into_arguments()`,
 consume fields through the typed `take_*` helpers, and call `finish()?` to

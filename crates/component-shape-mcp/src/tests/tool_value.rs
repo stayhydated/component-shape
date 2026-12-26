@@ -456,6 +456,27 @@ fn documented_any_newtype_accepts_explicit_null() {
 }
 
 #[test]
+fn explicit_null_must_satisfy_every_sibling_constraint() {
+    #[derive(Debug, serde::Deserialize)]
+    struct Color(Option<String>);
+
+    impl crate::McpJsonSchema for Color {
+        fn json_schema() -> crate::McpSchema {
+            crate::nullable_schema(crate::McpSchema::string()).with_enum_values(["red"])
+        }
+    }
+
+    let decode = |value| <Color as crate::McpToolValue>::from_tool_value("color", value);
+    assert_eq!(decode(json!("red")).unwrap().0.as_deref(), Some("red"));
+    assert_eq!(
+        decode(Value::Null).unwrap_err(),
+        crate::McpToolError::UnexpectedNull {
+            field: "color".into()
+        }
+    );
+}
+
+#[test]
 fn composite_inputs_normalize_sibling_and_branch_properties() {
     #[derive(Debug, serde::Deserialize, PartialEq)]
     struct Query {

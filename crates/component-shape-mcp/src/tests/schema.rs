@@ -209,6 +209,40 @@ fn schema_allows_null_matches_common_schema_forms() {
 }
 
 #[test]
+fn schema_allows_null_respects_sibling_and_nested_constraints() {
+    use crate::{McpSchema, schema_allows_null};
+
+    assert!(!schema_allows_null(
+        &McpSchema::string().with_enum_values([Value::Null])
+    ));
+    assert!(!schema_allows_null(
+        &McpSchema::null().with_not(McpSchema::null())
+    ));
+    assert!(schema_allows_null(
+        &McpSchema::any().with_not(McpSchema::string())
+    ));
+    assert!(!schema_allows_null(&McpSchema::one_of([
+        McpSchema::any(),
+        McpSchema::null()
+    ])));
+    assert!(schema_allows_null(&McpSchema::one_of([
+        McpSchema::string(),
+        McpSchema::null()
+    ])));
+    assert!(!schema_allows_null(&schema(json!({
+        "type": ["string", "null"],
+        "allOf": [{"const": "red"}]
+    }))));
+    assert!(schema_allows_null(&schema(json!({
+        "type": ["string", "null"],
+        "allOf": [{"minLength": 1}]
+    }))));
+    assert!(!schema_allows_null(&schema(
+        json!({"not": {"minLength": 1}})
+    )));
+}
+
+#[test]
 fn schema_object_rejects_non_object_values() {
     let object = crate::schema_object("input_schema", schema(json!({ "type": "object" })))
         .expect("schema should be accepted");

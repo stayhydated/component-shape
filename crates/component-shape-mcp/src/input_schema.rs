@@ -240,6 +240,8 @@ pub fn nullable_schema(schema: McpSchema) -> McpSchema {
 }
 
 /// Checks whether a typed input schema allows an explicit JSON null.
+/// Null must satisfy every sibling type, constant, enumeration, negation and
+/// composition constraint. Exactly one `oneOf` branch must accept null.
 /// Adding annotations such as a description or default to an unconstrained
 /// schema leaves it unconstrained.
 pub fn schema_allows_null(schema: &McpSchema) -> bool {
@@ -250,24 +252,37 @@ pub(crate) fn value_schema_allows_null(schema: &Value) -> bool {
     match schema {
         Value::Bool(value) => *value,
         Value::Object(object) => {
-            object.get("type").is_some_and(type_allows_null)
-                || object.get("const").is_some_and(Value::is_null)
-                || object
-                    .get("enum")
-                    .and_then(Value::as_array)
-                    .is_some_and(|values| values.iter().any(Value::is_null))
-                || object
-                    .get("anyOf")
-                    .and_then(Value::as_array)
-                    .is_some_and(|schemas| schemas.iter().any(value_schema_allows_null))
-                || object
-                    .get("oneOf")
-                    .and_then(Value::as_array)
-                    .is_some_and(|schemas| schemas.iter().any(value_schema_allows_null))
-                || object
-                    .get("allOf")
-                    .and_then(Value::as_array)
-                    .is_some_and(|schemas| schemas.iter().all(value_schema_allows_null))
+            let mut constrained = false;
+            for (keyword, constraint) in object {
+                let allows_null = match keyword.as_str() {
+                    "type" => type_allows_null(constraint),
+                    "const" => constraint.is_null(),
+                    "enum" => constraint
+                        .as_array()
+                        .is_some_and(|values| values.iter().any(Value::is_null)),
+                    "not" => !value_schema_allows_null(constraint),
+                    "anyOf" => constraint
+                        .as_array()
+                        .is_some_and(|schemas| schemas.iter().any(value_schema_allows_null)),
+                    "oneOf" => constraint.as_array().is_some_and(|schemas| {
+                        schemas
+                            .iter()
+                            .filter(|schema| value_schema_allows_null(schema))
+                            .take(2)
+                            .count()
+                            == 1
+                    }),
+                    "allOf" => constraint
+                        .as_array()
+                        .is_some_and(|schemas| schemas.iter().all(value_schema_allows_null)),
+                    _ => continue,
+                };
+                if !allows_null {
+                    return false;
+                }
+                constrained = true;
+            }
+            constrained
                 || object.keys().all(|key| {
                     matches!(
                         key.as_str(),
@@ -279,6 +294,34 @@ pub(crate) fn value_schema_allows_null(schema: &Value) -> bool {
                             | "readOnly"
                             | "writeOnly"
                             | "$comment"
+                            | "minLength"
+                            | "maxLength"
+                            | "pattern"
+                            | "format"
+                            | "minimum"
+                            | "maximum"
+                            | "exclusiveMinimum"
+                            | "exclusiveMaximum"
+                            | "multipleOf"
+                            | "items"
+                            | "prefixItems"
+                            | "minItems"
+                            | "maxItems"
+                            | "uniqueItems"
+                            | "contains"
+                            | "minContains"
+                            | "maxContains"
+                            | "unevaluatedItems"
+                            | "properties"
+                            | "patternProperties"
+                            | "required"
+                            | "additionalProperties"
+                            | "minProperties"
+                            | "maxProperties"
+                            | "propertyNames"
+                            | "dependentRequired"
+                            | "dependentSchemas"
+                            | "unevaluatedProperties"
                     ) || key.starts_with("x-")
                 })
         },
