@@ -25,6 +25,30 @@ fn json_schema_derive_builds_object_schema() {
 }
 
 #[test]
+fn derive_schema_follows_serde_deserialize_metadata() {
+    #[derive(crate::McpJsonSchema)]
+    #[allow(dead_code)]
+    #[serde(rename_all = "camelCase")]
+    struct SearchArgs {
+        created_at: String,
+        #[serde(rename(deserialize = "q", serialize = "query"))]
+        query: String,
+        #[serde(default)]
+        page_size: u32,
+        #[serde(skip_deserializing)]
+        cache_key: String,
+    }
+
+    let schema = SearchArgs::json_schema();
+    let properties = schema["properties"].as_object().unwrap();
+    assert_eq!(properties.len(), 3);
+    assert_eq!(properties["createdAt"]["type"], "string");
+    assert_eq!(properties["q"]["type"], "string");
+    assert_eq!(properties["pageSize"]["type"], "integer");
+    assert_eq!(schema["required"], json!(["createdAt", "q"]));
+}
+
+#[test]
 fn json_schema_derive_infers_doc_descriptions() {
     /// Search arguments sent to the tool.
     #[derive(crate::McpJsonSchema)]
@@ -238,6 +262,37 @@ fn tool_input_derive_rejects_missing_duplicate_and_unknown_fields() {
         unknown,
         crate::McpToolError::UnknownField {
             field: "extra".to_string()
+        }
+    );
+}
+
+#[test]
+fn derives_accept_named_structs_with_no_visible_fields() {
+    #[derive(crate::McpJsonSchema)]
+    struct Empty {}
+
+    #[derive(Debug, crate::McpToolInput)]
+    struct Internal {
+        #[mcp(skip)]
+        verbose: bool,
+    }
+
+    let empty_object = json!({
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false,
+    });
+    assert_eq!(Empty::json_schema().as_value(), &empty_object);
+    assert_eq!(Internal::input_schema().as_value(), &empty_object);
+
+    let input = Internal::from_tool_call(crate::McpToolCall::empty()).unwrap();
+    assert!(!input.verbose);
+    let call = crate::McpToolCall::from_value(Some(json!({ "verbose": true }))).unwrap();
+    assert_eq!(
+        Internal::from_tool_call(call).unwrap_err(),
+        crate::McpToolError::UnknownField {
+            field: "verbose".to_owned(),
         }
     );
 }

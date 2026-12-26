@@ -476,34 +476,6 @@ fn derive_schema_rejects_data_bearing_enums() {
 }
 
 #[test]
-fn derive_schema_follows_serde_deserialize_metadata() {
-    let input: DeriveInput = syn::parse_quote! {
-        #[serde(rename_all = "camelCase")]
-        struct SearchArgs {
-            created_at: String,
-            #[serde(rename(deserialize = "q", serialize = "query"))]
-            query: String,
-            #[serde(default)]
-            page_size: u32,
-            #[serde(skip_deserializing)]
-            cache_key: String,
-        }
-    };
-
-    let expanded = expand_mcp_json_schema(input)
-        .expect("schema derive should expand")
-        .to_token_stream()
-        .to_string();
-
-    assert!(expanded.contains("\"createdAt\""));
-    assert!(expanded.contains("\"q\""));
-    assert!(expanded.contains("\"pageSize\""));
-    assert!(!expanded.contains("\"cache_key\""));
-    assert!(!expanded.contains("\"cacheKey\""));
-    assert!(expanded.contains("if false"));
-}
-
-#[test]
 fn derive_schema_rejects_flattened_fields() {
     let input: DeriveInput = syn::parse_quote! {
         struct SearchArgs {

@@ -10,12 +10,14 @@ this crate re-exports shared `McpInput` metadata from the
 [component-shape project][project].
 Applications choose Koruma domain rules and own authorization and handler policy.
 
-Requires Rust 1.100 or newer. The transport uses RMCP 3.13.
+Requires Rust 1.101 or newer. The transport uses RMCP 3.13.
 
 ## Overview
 
 - Pair nested schemas with decoding through `McpJsonSchema` and `McpToolValue`;
   derive `McpToolInput` for named top-level argument structs.
+  For tools without arguments, use `()` or derive `McpToolInput` on a named
+  struct such as `struct Refresh {}`.
   Defaults on optional fields apply when the caller omits the field.
   Field defaults take precedence over a custom Serde container default.
   Bare `#[serde(default)]` on a top-level input defaults each field independently.

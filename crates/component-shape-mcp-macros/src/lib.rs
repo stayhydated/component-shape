@@ -23,6 +23,7 @@ use tool_input::*;
 ///
 /// Serde names follow its deserialize-facing field and variant rules. Explicit
 /// MCP names take precedence and are translated back during typed decoding.
+/// A named struct with no visible fields describes a closed, empty object.
 #[proc_macro_derive(McpJsonSchema, attributes(mcp, serde))]
 pub fn derive_mcp_json_schema(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -34,6 +35,9 @@ pub fn derive_mcp_json_schema(input: TokenStream) -> TokenStream {
 
 /// Derive a top-level MCP input schema and strict MCP argument decoding for a
 /// named tool input struct.
+///
+/// An empty named struct or one with every field skipped accepts only an
+/// empty argument object. Skipped fields still receive their defaults.
 ///
 /// Serde names follow its deserialize-facing field rules. Explicit MCP names
 /// take precedence without changing Serde's field names.
