@@ -39,6 +39,8 @@ Requires Rust 1.100 or newer. The transport uses RMCP 3.13.
 - Compose tools, resources, and prompts through `McpServer`; serve stdio at the
   application's synchronous or asynchronous boundary.
   Protocol responses retain handler `_meta` entries alongside the server identity.
+- Use `McpStdioSmokeClient::request` to send application `_meta` entries and
+  `stderr()` to inspect diagnostics while the server runs.
 
 See the [API reference][api] for schema semantics, domain-issue conversion, and
 server lifecycle details.

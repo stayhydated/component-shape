@@ -145,7 +145,8 @@ Call `build()?` on a builder when the caller owns transport. Call
 `serve_stdio().await` in an async application or `serve_stdio_blocking()` at a
 synchronous binary boundary. The blocking method creates a Tokio runtime.
 Use `McpStdioSmokeClient` only for process-level tests over real
-stdin and stdout.
+stdin and stdout. Send custom `_meta` fields with `request` and use `stderr()`
+for live diagnostics.
 
 ## Coordinate changes
 

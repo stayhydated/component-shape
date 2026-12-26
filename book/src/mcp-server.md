@@ -59,5 +59,11 @@ reads, and tool calls through the client. Use
 `tool_call_structured_content` to read structured output without depending on
 the protocol field spelling.
 
+For a custom request, put extra metadata in the `_meta` object in `params`.
+The smoke client sets the protocol version, client identity and capabilities.
+Call `stderr()` to inspect the output captured so far, even while the child
+process is running. Call `shutdown(timeout)` to close stdin and bound the wait
+for a graceful exit.
+
 Keep these tests at the application boundary. Use focused schema, decoding, and
 registration tests for library-level behavior.
