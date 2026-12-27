@@ -1,6 +1,6 @@
 # Getting started
 
-Use Rust 1.100 or newer, then add the narrowest crate that owns your integration.
+Use Rust 1.101 or newer, then add the narrowest crate that owns your integration.
 All crates use edition 2024.
 Use component-shape-gpui 0.8 with GPUI Kit 1.0. The framework-neutral and MCP crates remain on 0.7.
 

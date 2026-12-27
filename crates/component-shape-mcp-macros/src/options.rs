@@ -165,18 +165,8 @@ impl RenameRule {
         match self {
             Self::Lower => words.concat().to_ascii_lowercase(),
             Self::Upper => words.concat().to_ascii_uppercase(),
-            Self::Pascal => words.iter().map(|word| capitalize(word)).collect(),
-            Self::Camel => {
-                let mut renamed = String::new();
-                for (index, word) in words.iter().enumerate() {
-                    if index == 0 {
-                        renamed.push_str(&word.to_ascii_lowercase());
-                    } else {
-                        renamed.push_str(&capitalize(word));
-                    }
-                }
-                renamed
-            },
+            Self::Pascal => words.into_iter().flat_map(capitalize).collect(),
+            Self::Camel => lowercase_first(words.into_iter().flat_map(capitalize).collect()),
             Self::Snake => words.join("_").to_ascii_lowercase(),
             Self::ScreamingSnake => words.join("_").to_ascii_uppercase(),
             Self::Kebab => words.join("-").to_ascii_lowercase(),
@@ -254,15 +244,12 @@ fn split_words(ident: &str) -> Vec<String> {
     words
 }
 
-fn capitalize(word: &str) -> String {
-    let mut chars = word.chars();
-    let Some(first) = chars.next() else {
-        return String::new();
-    };
-    let mut output = String::new();
-    output.extend(first.to_uppercase());
-    output.push_str(&chars.as_str().to_ascii_lowercase());
-    output
+fn capitalize(word: String) -> impl Iterator<Item = char> {
+    let mut chars = word.into_chars();
+    let first = chars.next().map(|ch| ch.to_ascii_uppercase());
+    first
+        .into_iter()
+        .chain(chars.map(|ch| ch.to_ascii_lowercase()))
 }
 
 #[derive(Default)]
@@ -753,7 +740,9 @@ mod tests {
             RenameRule::ScreamingKebab
         );
         assert!(RenameRule::parse_lit(&parse_quote!("unsupported")).is_err());
-        assert_eq!(capitalize(""), "");
+        assert_eq!(RenameRule::Pascal.apply_mcp(""), "");
+        assert_eq!(RenameRule::Camel.apply_mcp("__"), "");
+        assert_eq!(RenameRule::Camel.apply_mcp("v1_HTTP_URL"), "v1HttpUrl");
     }
 
     #[test]

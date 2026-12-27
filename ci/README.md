@@ -4,7 +4,8 @@ Run `just quality` for non-mutating repository checks and
 `just test-features` for the isolated consumer checks. CI uses
 project-maintained rumdl, typos and cargo-deny Actions, checksum-verified Taplo
 and ShellCheck installation, and the official actionlint image. Local checks
-use the same pinned tool versions specified in the workflow. CI selects Rust 1.100.1, matching the repository's local toolchain file.
+use the same pinned tool versions specified in the workflow. CI and the local
+toolchain use Rust 1.101.0. Both workspaces require Rust 1.101 or newer.
 
 `feature-consumer` declares its own workspace and lockfile. Each feature case
 runs separately with `--no-default-features --locked`, so workspace tests and

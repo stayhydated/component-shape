@@ -16,7 +16,7 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = true
 repository = "https://github.com/stayhydated/component-shape"
-rust-version = "1.100"
+rust-version = "1.101"
 version = "0.7.0"
 
 [workspace.dependencies]
@@ -32,26 +32,26 @@ dioxus = { default-features = false, version = "0.7.10" }
 gpui-kit = "1.0.0"
 heck = "0.5.0"
 jiff = { features = [ "serde" ], version = "1.1.1" }
-jsonschema = { default-features = false, version = "0.65.0" }
+jsonschema = { default-features = false, version = "0.67.0" }
 koruma = "0.15.0"
 koruma-collection = "0.15.0"
 koruma-core = { default-features = false, version = "0.15.0" }
-prettyplease = "0.3.0"
+prettyplease = "0.3.1"
 proc-macro-crate = "3.5.0"
-proc-macro2 = "1.0.107"
+proc-macro2 = "1.0.112"
 quote = "1.0.47"
-rmcp = { default-features = false, features = [ "server", "transport-io" ], version = "3.13.0" }
+rmcp = { default-features = false, features = [ "server", "transport-io" ], version = "3.17.0" }
 rust_decimal = "1.43.0"
 serde = "1.0.230"
 serde_json = "1.0.157"
-stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "2792a80ed176a7d4e0736d41f775b745b25a1ecb" }
-stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "2792a80ed176a7d4e0736d41f775b745b25a1ecb" }
-stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "2792a80ed176a7d4e0736d41f775b745b25a1ecb" }
+stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "e9de51cc201335aad879758e93be2bd0867fea25" }
+stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "e9de51cc201335aad879758e93be2bd0867fea25" }
+stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "e9de51cc201335aad879758e93be2bd0867fea25" }
 strum = "0.28.0"
 syn = { default-features = false, version = "3.0.10" }
 thiserror = "2.0.21"
-tokio = "1.54.2"
-trybuild = "1.0.127"
+tokio = "1.55.0"
+trybuild = "1.0.128"
 web = { path = "web" }
 
 [profile.dev]

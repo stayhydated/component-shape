@@ -42,6 +42,7 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
     let custom_default = schema_options.serde_default_path.as_ref();
     let mut field_tokens = Vec::new();
     let mut schema_field_tokens = Vec::new();
+    let mut required_fields = Vec::new();
     let mut wire_names = BTreeMap::new();
 
     for field in fields.named {
@@ -150,13 +151,9 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
                     #field_name_lit.to_string(),
                     __component_shape_mcp_field_schema,
                 );
-                if #required {
-                    __component_shape_mcp_required.push(
-                        #field_name_lit.to_string(),
-                    );
-                }
             }
         });
+
         // Keep the container's value on omission, including for Option fields.
         // A present null still goes through the field decoder.
         if custom_default.is_some() && !required && default.is_none() {
@@ -183,6 +180,9 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
             &mut generics,
         )?;
         field_tokens.push(initialize(field_decode));
+        if required {
+            required_fields.push(field_name_lit);
+        }
     }
 
     let construct_input = if let Some(path) = custom_default {
@@ -198,9 +198,9 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
     let schema_tokens = described_schema_tokens(
         quote! {
-            #mcp_crate::object_schema(
+            #mcp_crate::object_schema::<_, &::core::primitive::str>(
                 __component_shape_mcp_properties,
-                __component_shape_mcp_required,
+                [#(#required_fields),*],
             )
         },
         schema_options.description.as_deref(),
@@ -214,8 +214,6 @@ fn expand_mcp_tool_input_impl(input: DeriveInput) -> syn::Result<proc_macro2::To
             fn input_schema() -> #mcp_crate::McpSchema {
                 let mut __component_shape_mcp_properties =
                     #mcp_crate::McpSchemaProperties::new();
-                let mut __component_shape_mcp_required = Vec::new();
-
                 #(#schema_field_tokens)*
 
                 #schema_tokens

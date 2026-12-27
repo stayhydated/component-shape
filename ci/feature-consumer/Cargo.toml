@@ -1,6 +1,7 @@
 [package]
 name = "component-shape-feature-consumer"
 version = "0.0.0"
+rust-version = "1.101"
 edition = "2024"
 publish = false
 

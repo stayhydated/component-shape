@@ -25,6 +25,9 @@ under `book/src`.
 - Use `McpJsonSchema` for precise nested Rust schemas.
 - Use `McpToolValue` when a value needs paired schema and strict decoding.
 - Use `McpToolInput` for a named top-level argument struct.
+- For tools without arguments, use `()` or derive `McpToolInput` on an empty
+  named struct. If all fields are skipped, test that the decoder accepts
+  `{}` and rejects callers that supply a skipped field.
 - Use `McpRange<T>` for typed minimum/maximum objects.
 - Use `McpAny` only for intentionally unconstrained JSON. A description on a
   newtype wrapping `McpAny` still permits explicit null.

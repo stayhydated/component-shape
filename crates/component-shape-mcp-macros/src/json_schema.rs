@@ -82,6 +82,7 @@ pub(crate) fn expand_mcp_json_schema(input: DeriveInput) -> syn::Result<proc_mac
 
     let mut field_tokens = Vec::new();
     let mut field_names = BTreeMap::new();
+    let mut required_fields = Vec::new();
 
     for field in fields.named {
         let Some(field_ident) = field.ident.clone() else {
@@ -168,21 +169,19 @@ pub(crate) fn expand_mcp_json_schema(input: DeriveInput) -> syn::Result<proc_mac
                     #field_name.to_string(),
                     __component_shape_mcp_field_schema,
                 );
-                if #required {
-                    __component_shape_mcp_required.push(
-                        #field_name.to_string(),
-                    );
-                }
             }
         });
+        if required {
+            required_fields.push(field_name);
+        }
     }
 
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
     let schema_tokens = described_schema_tokens(
         quote! {
-            #mcp_crate::object_schema(
+            #mcp_crate::object_schema::<_, &::core::primitive::str>(
                 __component_shape_mcp_properties,
-                __component_shape_mcp_required,
+                [#(#required_fields),*],
             )
         },
         schema_options.description.as_deref(),
@@ -196,8 +195,6 @@ pub(crate) fn expand_mcp_json_schema(input: DeriveInput) -> syn::Result<proc_mac
             fn json_schema() -> #mcp_crate::McpSchema {
                 let mut __component_shape_mcp_properties =
                     #mcp_crate::McpSchemaProperties::new();
-                let mut __component_shape_mcp_required = Vec::new();
-
                 #(#field_tokens)*
 
                 #schema_tokens

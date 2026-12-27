@@ -19,6 +19,11 @@ The derive follows serde deserialize names and aliases, rejects unknown input
 fields, and decodes each field through `McpToolValue`. It also implements
 `McpJsonSchema`, so the argument type can be nested in another schema.
 
+For a tool without arguments, use `()` or derive `McpToolInput` on a named
+struct such as `struct Refresh {}`. If every field is skipped, the decoder
+also accepts only an empty argument object. It initializes skipped fields
+from their defaults and rejects callers that supply them.
+
 For a top-level `McpToolInput`, omitting a `page: Option<u32>` field marked
 `#[mcp(default = Some(1))]` selects page 1. Sending `"page": null` sets it to
 `None`. Use `#[serde(default = "query_defaults")]` on the struct to initialize
