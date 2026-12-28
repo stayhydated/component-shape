@@ -2,13 +2,14 @@
 
 Use Rust 1.101 or newer, then add the narrowest crate that owns your integration.
 All crates use edition 2024.
-Use component-shape-gpui 0.8 with GPUI Kit 1.0. The framework-neutral and MCP crates remain on 0.7.
+The framework-neutral and MCP crates use version 0.8. For GPUI Kit 1.0,
+add `component-shape-gpui` 0.9.
 
 ## Framework-neutral metadata
 
 ```toml
 [dependencies]
-component-shape = "0.7"
+component-shape = "0.8"
 ```
 
 Implement `ComponentShapeMetadata` on a shape type. Add
@@ -19,7 +20,7 @@ Implement `ComponentShapeMetadata` on a shape type. Add
 
 ```toml
 [dependencies]
-component-shape-gpui = "0.8"
+component-shape-gpui = "0.9"
 gpui-kit = "=1.0.0"
 ```
 
@@ -32,7 +33,7 @@ Continue with [GPUI shapes](gpui-shapes.md).
 
 ```toml
 [dependencies]
-component-shape-mcp = "0.7"
+component-shape-mcp = "0.8"
 ```
 
 The default features export the `McpJsonSchema` and `McpToolInput` derives.
