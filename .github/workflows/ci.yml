@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: stayhydated/shared/.github/actions/linux-zbus-policy@c6c3a95e8e377d498b86c7a19211dd9fa2512a9d
+      - uses: stayhydated/shared/.github/actions/linux-zbus-policy@57b5f675f5bea930e0583c14f6cb0c222d57c887
       - name: Check dependency advisories and sources
         uses: EmbarkStudios/cargo-deny-action@v2.1.5 # cargo-deny 0.22.2
         with:
