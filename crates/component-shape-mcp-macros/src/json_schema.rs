@@ -277,9 +277,9 @@ fn expand_enum_mcp_json_schema(
     schema_options: SchemaOptions,
     mcp_crate: Path,
 ) -> syn::Result<proc_macro2::TokenStream> {
-    let mut value_tokens = Vec::new();
+    let mut values = Vec::new();
     let mut decode_aliases = Vec::new();
-    let mut enum_values = BTreeMap::new();
+    let mut wire_names = BTreeMap::new();
 
     for variant in data.variants {
         let options = VariantOptions::parse(&variant)?;
@@ -296,7 +296,6 @@ fn expand_enum_mcp_json_schema(
         let rust_variant_name = variant.ident.unraw().to_string();
         let serde_name = options
             .serde_rename
-            .clone()
             .or_else(|| {
                 schema_options
                     .serde_rename_all
@@ -305,44 +304,24 @@ fn expand_enum_mcp_json_schema(
             .unwrap_or_else(|| rust_variant_name.clone());
         let primary_name = options
             .mcp_rename
-            .clone()
             .or_else(|| {
                 schema_options
                     .mcp_rename_all
                     .map(|rule| rule.apply_mcp(&rust_variant_name))
             })
             .unwrap_or_else(|| serde_name.clone());
-        claim_wire_name(
-            &mut enum_values,
-            &primary_name,
-            variant.ident.span(),
-            "MCP enum value",
-        )?;
-        if primary_name != serde_name {
-            decode_aliases.push((
-                LitStr::new(&primary_name, variant.ident.span()),
-                LitStr::new(&serde_name, variant.ident.span()),
-            ));
-        }
-        value_tokens.push(enum_value_push_tokens(&primary_name, variant.ident.span()));
-        for alias in options.aliases {
-            claim_wire_name(
-                &mut enum_values,
-                &alias,
-                variant.ident.span(),
-                "MCP enum value",
-            )?;
-            if alias != serde_name {
-                decode_aliases.push((
-                    LitStr::new(&alias, variant.ident.span()),
-                    LitStr::new(&serde_name, variant.ident.span()),
-                ));
+        let span = variant.ident.span();
+        for name in std::iter::once(primary_name).chain(options.aliases) {
+            claim_wire_name(&mut wire_names, &name, span, "MCP enum value")?;
+            let value = LitStr::new(&name, span);
+            if name != serde_name {
+                decode_aliases.push((value.clone(), LitStr::new(&serde_name, span)));
             }
-            value_tokens.push(enum_value_push_tokens(&alias, variant.ident.span()));
+            values.push(value);
         }
     }
 
-    if value_tokens.is_empty() {
+    if values.is_empty() {
         return Err(syn::Error::new(
             ident.span(),
             "McpJsonSchema enum schemas require at least one visible unit variant",
@@ -357,7 +336,7 @@ fn expand_enum_mcp_json_schema(
             {
                 let mut __component_shape_mcp_schema =
                     #mcp_crate::McpSchema::string()
-                        .with_enum_values(__component_shape_mcp_enum_values);
+                        .with_enum_values([#(#values),*]);
                 #enum_decode_alias_extension_tokens
                 __component_shape_mcp_schema
             }
@@ -371,19 +350,10 @@ fn expand_enum_mcp_json_schema(
             #where_clause
         {
             fn json_schema() -> #mcp_crate::McpSchema {
-                let mut __component_shape_mcp_enum_values = Vec::new();
-                #(#value_tokens)*
                 #schema_tokens
             }
         }
     })
-}
-
-fn enum_value_push_tokens(value: &str, span: proc_macro2::Span) -> proc_macro2::TokenStream {
-    let value = LitStr::new(value, span);
-    quote! {
-        __component_shape_mcp_enum_values.push(#value.to_string());
-    }
 }
 
 fn enum_decode_alias_extension_tokens(

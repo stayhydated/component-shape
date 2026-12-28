@@ -52,6 +52,10 @@ invalid parent paths, item names, and rename aliases. Use `to_token_stream()`
 only for known-good imports. Import `widgets::Input` and write `Input<String>`
 at the use site. Rust import paths cannot contain generic arguments.
 
+For optional expression metadata, pass the wrapper path and the optional
+expression to `optional_rust_expr_metadata_tokens`. It emits fully qualified
+`Option` variants even if the caller defines a local `Some` or `None`.
+
 The [API reference](https://docs.rs/component-shape-codegen/) covers imports,
 assertion tokens, MCP metadata, and span helpers. For framework-neutral metadata
 contracts, see [Framework-neutral shapes](framework-neutral-shapes.md).

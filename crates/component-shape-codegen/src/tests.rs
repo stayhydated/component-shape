@@ -276,9 +276,9 @@ fn rust_metadata_helpers_emit_unchecked_wrapper_construction() {
     );
     assert_eq!(
         compact_tokens(optional_rust_expr),
-        "Some(component_shape::RustExpr::from_macro_tokens_unchecked(\"42\"))"
+        "::core::option::Option::Some(component_shape::RustExpr::from_macro_tokens_unchecked(\"42\"))"
     );
-    assert_eq!(compact_tokens(no_rust_expr), "None");
+    assert_eq!(compact_tokens(no_rust_expr), "::core::option::Option::None");
 }
 
 #[test]

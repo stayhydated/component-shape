@@ -309,10 +309,8 @@ pub fn register_json_resource_specs(
 ) -> Result<(), McpToolError> {
     ensure_json_resource_specs_available(server, &specs)?;
     for spec in specs {
-        let uri = spec.uri.clone();
-        let value = Arc::clone(&spec.value);
         server.add_resource(spec.definition, move || {
-            json_resource_result(uri.clone(), value.as_ref())
+            json_resource_result(spec.uri.clone(), &spec.value)
                 .expect("generated JSON resource should encode")
         })?;
     }
@@ -321,13 +319,13 @@ pub fn register_json_resource_specs(
 
 /// Register generated JSON resources unless every URI is already present.
 ///
-/// If only some resources are present, this fails with a duplicate-resource
-/// setup error instead of silently publishing a partial set.
+/// Every URI must be distinct within the batch, even when all URIs are
+/// already registered. A partial match leaves the server unchanged.
 ///
 /// # Errors
 ///
-/// Returns [`McpToolError`] when the resource set is partially registered or
-/// contains duplicate URIs.
+/// Returns [`McpToolError::DuplicateResource`] when the resource set is
+/// partially registered or contains duplicate URIs.
 pub fn register_json_resource_specs_if_missing(
     server: &mut McpServer,
     specs: Vec<McpJsonResourceSpec>,
@@ -336,7 +334,7 @@ pub fn register_json_resource_specs_if_missing(
         .iter()
         .all(|spec| server.contains_resource(spec.uri()))
     {
-        return Ok(());
+        return ensure_json_resource_specs_distinct(&specs);
     }
     register_json_resource_specs(server, specs)
 }

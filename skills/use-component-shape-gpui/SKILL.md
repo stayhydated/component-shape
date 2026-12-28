@@ -76,8 +76,9 @@ Omit `component = ...` for a wrapper that needs state and metadata with
 ## Publish value behavior
 
 - Add `value = T` or `values(...)` for explicit compatibility.
-- Add `value_binding` to delegate through
-  `GpuiComponentStateValueBinding<T>`.
+- Add `value_binding` to the derive to delegate through
+  `GpuiComponentStateValueBinding<T>`. Use `core::option::Option<&T>` for the
+  seed value if the module defines its own `Option`.
 - Put `GpuiComponentValueBinding<T>` inside `component_shape!` when the
   wrapper owns binding behavior.
 - Implement both `ComponentShapeFor<T>` and `GpuiComponentShapeFor<T>` for a

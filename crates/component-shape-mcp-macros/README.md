@@ -13,6 +13,8 @@ Requires Rust 1.101 or newer.
 
 Both derives emit a closed, empty object schema for a named struct with no
 fields or with every field skipped.
+For a fieldless enum, `McpJsonSchema` lists each visible variant's wire name
+followed by its aliases in declaration order.
 
 The derives follow Serde's deserialization names, aliases, skips, and defaults;
 `#[serde(flatten)]` is rejected. Use explicit nested fields or a custom schema and

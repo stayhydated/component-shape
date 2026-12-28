@@ -50,10 +50,33 @@ fn json_resource_specs_reject_duplicate_uris() {
         .expect("resource spec should build"),
     ];
 
+    let expected = Err(crate::McpToolError::duplicate_resource(specs[0].uri()));
+    assert_eq!(crate::ensure_json_resource_specs_distinct(&specs), expected);
+
+    let mut server = McpServer::new("test", "0.0.0");
+    crate::register_json_resource_specs(&mut server, vec![specs[0].clone()]).unwrap();
     assert_eq!(
-        crate::ensure_json_resource_specs_distinct(&specs).expect_err("duplicate URI should fail"),
-        crate::McpToolError::duplicate_resource("gpui-form://forms/contact/descriptor")
+        crate::register_json_resource_specs_if_missing(&mut server, specs),
+        expected
     );
+    assert_eq!(server.resource_count(), 1);
+}
+
+#[test]
+fn partially_registered_resource_batches_leave_the_server_unchanged() {
+    let spec =
+        |uri| crate::McpJsonResourceSpec::new(uri, "descriptor", None, None, json!({})).unwrap();
+    let mut server = McpServer::new("test", "0.0.0");
+    let existing = spec("app://contact");
+    crate::register_json_resource_specs(&mut server, vec![existing.clone()]).unwrap();
+
+    let batch = vec![spec("app://new"), existing];
+    assert_eq!(
+        crate::register_json_resource_specs_if_missing(&mut server, batch),
+        Err(crate::McpToolError::duplicate_resource("app://contact"))
+    );
+    assert!(!server.contains_resource("app://new"));
+    assert!(server.contains_resource("app://contact"));
 }
 
 #[test]

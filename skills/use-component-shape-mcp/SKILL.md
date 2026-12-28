@@ -69,9 +69,10 @@ fn main() -> Result<(), component_shape_mcp::McpToolError> {
 }
 ```
 
-Follow serde deserialize names, aliases, skips, and defaults. Test omission and
-explicit null separately for optional `Option<T>` fields. Only omission uses
-the field default. When the struct uses `#[serde(default = "path")]`, compare
+Follow serde deserialize names, aliases, skips, and defaults. For a fieldless
+enum, check the advertised names and decode an alias through `McpToolValue`.
+Test omission and explicit null separately for optional `Option<T>` fields.
+Only omission uses the field default. For `#[serde(default = "path")]`, compare
 omitted and skipped fields against Serde. Field defaults take precedence.
 For top-level `McpToolInput`, bare `#[serde(default)]` defaults each field
 independently. Use `#[serde(default = "Query::default")]` to invoke the struct's
@@ -148,6 +149,9 @@ thread with a Tokio runtime only when a handler returns a future.
 Use `McpServer::builder(name, version)` to combine generated registrars,
 custom tools, resources, templates, and prompts. Propagate duplicate-name and
 duplicate-URI errors.
+Use `register_json_resource_specs_if_missing` for shared JSON resource batches.
+Keep URIs distinct even when the whole batch is already registered. Test
+that a partial match fails without adding any resources.
 
 Call `build()?` on a builder when the caller owns transport. Call
 `serve_stdio().await` in an async application or `serve_stdio_blocking()` at a

@@ -96,6 +96,24 @@ fn json_schema_derive_builds_enum_schema() {
 }
 
 #[test]
+fn enum_schema_works_when_the_enum_shadows_vec() {
+    use crate::McpToolValue as _;
+
+    #[derive(Debug, serde::Deserialize, Eq, crate::McpJsonSchema, PartialEq)]
+    enum Vec {
+        Row,
+        #[mcp(alias = "col")]
+        Column,
+    }
+
+    assert_eq!(Vec::json_schema()["enum"], json!(["Row", "Column", "col"]));
+    assert_eq!(
+        Vec::from_tool_value("axis", json!("col")).unwrap(),
+        Vec::Column
+    );
+}
+
+#[test]
 fn tool_input_derive_builds_schema_and_decodes_strict_arguments() {
     fn default_limit() -> usize {
         25

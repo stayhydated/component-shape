@@ -108,7 +108,7 @@ fn expand(input: DeriveInput) -> Result<TokenStream> {
 
                 fn seed_value_binding_state(
                     state: &mut Self::State,
-                    value: Option<&__GpuiComponentValueBindingValue>,
+                    value: ::core::option::Option<&__GpuiComponentValueBindingValue>,
                     window: &mut #gpui_crate::Window,
                     cx: &mut #gpui_crate::Context<'_, Self::State>,
                 ) {

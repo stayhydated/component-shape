@@ -24,6 +24,8 @@ use tool_input::*;
 /// Serde names follow its deserialize-facing field and variant rules. Explicit
 /// MCP names take precedence and are translated back during typed decoding.
 /// A named struct with no visible fields describes a closed, empty object.
+/// Fieldless enum schemas list each visible variant's wire name followed
+/// by its aliases, in declaration order.
 #[proc_macro_derive(McpJsonSchema, attributes(mcp, serde))]
 pub fn derive_mcp_json_schema(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);

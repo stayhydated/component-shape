@@ -4,6 +4,9 @@ use component_shape_gpui::{
     GpuiComponentValueBinding, McpInputShape, McpPrimitiveKind, ValueChange,
 };
 
+// The generated value binding must use the standard Option even when shadowed.
+pub struct Option;
+
 pub struct InferredInputState;
 
 impl InferredInputState {

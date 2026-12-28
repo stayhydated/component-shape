@@ -34,6 +34,9 @@ pub fn rust_expr_metadata_tokens(
 }
 
 /// Emit construction for an optional `RustExpr` metadata wrapper.
+///
+/// The generated expression uses fully qualified `Option` variants so it
+/// also works in modules that define their own `Some` or `None`.
 pub fn optional_rust_expr_metadata_tokens(
     rust_expr_type: impl quote::ToTokens,
     expr: Option<&syn::Expr>,
@@ -41,8 +44,8 @@ pub fn optional_rust_expr_metadata_tokens(
     match expr {
         Some(expr) => {
             let expr = rust_expr_metadata_tokens(rust_expr_type, expr);
-            quote! { Some(#expr) }
+            quote! { ::core::option::Option::Some(#expr) }
         },
-        None => quote! { None },
+        None => quote! { ::core::option::Option::None },
     }
 }

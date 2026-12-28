@@ -34,7 +34,8 @@ are:
 - Use `ComponentSuffix` for ASCII identifier suffixes. They must start with a
   letter or underscore; empty strings and `_` are rejected.
 - Use `RustPath`, `RustType`, and `RustExpr` to preserve validated Rust
-  syntax.
+  syntax. Emit optional `RustExpr` metadata with
+  `optional_rust_expr_metadata_tokens` to avoid shadowed `Option` variants.
 - Propagate `ImportSet::try_to_token_stream` errors for caller-supplied
   import paths and aliases. Keep generic arguments out of import paths.
 - Normalize framework events into `ValueChange::Unchanged`,

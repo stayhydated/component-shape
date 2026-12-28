@@ -42,8 +42,10 @@ fn main() {
 
 Use `#[derive(GpuiComponentShape)]` for an owned rendered component. The derive
 uses the annotated type as the default renderer and publishes
-`RenderCapability::Component` even when you omit `component`. The
-[API reference][api] documents builders, render contracts, and value binding.
+`RenderCapability::Component` even when you omit `component`. Add
+`value_binding` to delegate to `GpuiComponentStateValueBinding<T>` on the state.
+Its seed method receives the current value as `core::option::Option<&T>`.
+See the [API reference][api] for builders, render contracts, and value binding.
 
 [codecov-badge]: https://codecov.io/gh/stayhydated/component-shape/branch/master/graph/badge.svg?component=component-shape-gpui
 [codecov]: https://codecov.io/gh/stayhydated/component-shape
