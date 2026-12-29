@@ -22,6 +22,12 @@ The common definition helpers cover static integrations:
 - `resource_template_definition` for resource templates.
 - `prompt_definition` and `text_prompt_result` for text prompts.
 
+If multiple registrars share a batch of `McpJsonResourceSpec` values, use
+`register_json_resource_specs_if_missing`. It registers the batch when all
+URIs are new and reuses the existing resources when every URI is present.
+A partial match or a repeated URI within the batch returns `DuplicateResource`
+and leaves the server unchanged.
+
 Use async resource, prompt, or tool handlers when the application must await
 I/O.
 

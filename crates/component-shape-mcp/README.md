@@ -10,7 +10,8 @@ this crate re-exports shared `McpInput` metadata from the
 [component-shape project][project].
 Applications choose Koruma domain rules and own authorization and handler policy.
 
-Requires Rust 1.101 or newer. The transport uses RMCP 3.13.
+Requires Rust 1.101 or newer. Use the `component_shape_mcp::rmcp` re-export
+for the same RMCP types as the server.
 
 ## Overview
 
@@ -45,6 +46,8 @@ Requires Rust 1.101 or newer. The transport uses RMCP 3.13.
 - Compose tools, resources, and prompts through `McpServer`; serve stdio at the
   application's synchronous or asynchronous boundary.
   Protocol responses retain handler `_meta` entries alongside the server identity.
+  Use `register_json_resource_specs_if_missing` to reuse a complete set of
+  resource URIs. Partial sets and duplicate URIs in the batch return an error.
 - Use `McpStdioSmokeClient::request` to send application `_meta` entries and
   `stderr()` to inspect diagnostics while the server runs.
 

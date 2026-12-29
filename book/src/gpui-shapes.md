@@ -68,8 +68,9 @@ metadata. It then uses `NoGpuiRenderComponent`, whose `RENDERS` value is `false`
 ## Publish value and construction behavior
 
 - Add `value = T` or `values(...)` for supported values.
-- Add `value_binding` when the shape delegates through
-  `GpuiComponentStateValueBinding<T>`.
+- Add `value_binding` to the derive to delegate through
+  `GpuiComponentStateValueBinding<T>`. The seed method receives
+  `core::option::Option<&T>`, even in a module with a local `Option` type.
 - Put a `GpuiComponentValueBinding<T>` implementation inside
   `component_shape!` when the wrapper owns the binding behavior.
 - Implement both `ComponentShapeFor<T>` and `GpuiComponentShapeFor<T>` for a

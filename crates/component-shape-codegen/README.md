@@ -34,6 +34,9 @@ It reports invalid paths, names, and rename aliases as `syn::Error`.
 Pass module paths such as `widgets::Input` and supply generic arguments where
 you use the imported type.
 
+Use `optional_rust_expr_metadata_tokens` for optional expressions. It qualifies
+both `Option` variants so names in the caller's module cannot shadow them.
+
 [codecov-badge]: https://codecov.io/gh/stayhydated/component-shape/branch/master/graph/badge.svg?component=component-shape-codegen
 [codecov]: https://codecov.io/gh/stayhydated/component-shape
 [crate-badge]: https://img.shields.io/crates/v/component-shape-codegen.svg?label=component-shape-codegen

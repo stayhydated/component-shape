@@ -52,6 +52,8 @@ The derive honors deserialize-facing serde behavior:
   Serde's distinct field and enum-variant rules, including acronyms, digits, and
   underscores. When serialization and deserialization names differ, the schema
   uses the deserialization names.
+- For a fieldless enum, the schema lists each visible variant's wire name
+  followed by its aliases. The decoder maps each spelling to the same variant.
 - `mcp(rename)` and `mcp(rename_all)` take precedence for MCP wire names and
   preserve MCP's word-based case conversion. Decoding translates those names to
   Serde's deserialization names.

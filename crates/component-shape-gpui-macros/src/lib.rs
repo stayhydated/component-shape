@@ -14,7 +14,8 @@ use proc_macro::TokenStream;
 ///
 /// `value = ...` or `values(...)` publish exact supported value types. For
 /// `value_binding` shapes, value compatibility may also be inferred from
-/// `State: GpuiComponentStateValueBinding<T>`.
+/// `State: GpuiComponentStateValueBinding<T>`. The generated seed method accepts
+/// `core::option::Option<&T>` even when the module declares its own `Option`.
 ///
 /// Common MCP input metadata is inferred from declared value metadata when the
 /// shape has unambiguous string, boolean, numeric, date, date-time, array, set,
