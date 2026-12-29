@@ -692,9 +692,9 @@ dependencies = [
 
 [[package]]
 name = "attribute-dsl"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e4fa2e7f2043be6cd3aeb53fb0445adae639e27f3beaaa01d5e3abc11737f663"
+checksum = "14008ac77b0a7bac06816cc0db3a07b15b4fc986483e2796f87a9627b290e506"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1395,7 +1395,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "derive_more",
  "heck 0.5.0",
@@ -1406,7 +1406,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-codegen"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "attribute-dsl",
  "component-shape",
@@ -1417,7 +1417,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-gpui"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "component-shape",
  "component-shape-gpui-macros",
@@ -1427,7 +1427,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-gpui-macros"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "component-shape",
  "component-shape-codegen",
@@ -1440,7 +1440,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-mcp"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "component-shape",
  "component-shape-mcp-macros",
@@ -1462,7 +1462,7 @@ dependencies = [
 
 [[package]]
 name = "component-shape-mcp-macros"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -2991,9 +2991,9 @@ dependencies = [
 
 [[package]]
 name = "es-fluent-build"
-version = "0.24.0"
+version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0dca04468055f90bc33fe57636dd76a308822e4774ffe8a99402a5699fc30478"
+checksum = "bf63dca159af8b662164b9f5fff9d79bbd59a45b144256dd5945d918bfb62121"
 dependencies = [
  "blake3",
  "es-fluent-shared",
@@ -3004,9 +3004,9 @@ dependencies = [
 
 [[package]]
 name = "es-fluent-shared"
-version = "0.24.0"
+version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "323a7af710a2935d5c8157a8cb76883ada40b7b0aef37b043f86306bc3ba27f5"
+checksum = "60e7d1678250c83ac651c9f7c5524c7de73b35b2d53a202f7a518398533430df"
 dependencies = [
  "anyhow",
  "camino",
@@ -3028,9 +3028,9 @@ dependencies = [
 
 [[package]]
 name = "es-fluent-toml"
-version = "0.24.0"
+version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f07ee6b15c3df36b3adfbde8b60c9039154de87bc826c579b23032495cb55920"
+checksum = "5b8daf4f3dccd47955c071e453d0165f2f8efc5b6c84ec4e0c5b2ec61f64dad5"
 dependencies = [
  "bon",
  "es-fluent-shared",
@@ -5653,9 +5653,9 @@ checksum = "a4933f3f57a8e9d9da04db23fb153356ecaf00cbd14aee46279c33dc80925c37"
 
 [[package]]
 name = "koruma"
-version = "0.16.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09d18e1ae954c4f72f735dfb9ff8b3395c98f657c3b93f9c68fe0390fb12f903"
+checksum = "ce109852ccab78b2c1106431cb66f7071f801d8089e554acfc3406c62f72e091"
 dependencies = [
  "koruma-core",
  "koruma-derive",
@@ -5663,9 +5663,9 @@ dependencies = [
 
 [[package]]
 name = "koruma-collection"
-version = "0.16.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "07033ebca319e6822ec733f67621485e88beef79d59b16205c8f0b1a456d487d"
+checksum = "e342a3df7d4ec61d221de38657713333e3d2ec78b4f8bb731d43b984679b0c45"
 dependencies = [
  "es-fluent-build",
  "koruma",
@@ -5673,15 +5673,15 @@ dependencies = [
 
 [[package]]
 name = "koruma-core"
-version = "0.16.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c977c91661e715c48774a341a9eddff73a1525bccbd122d6a5a49f759e7536c0"
+checksum = "04598d50a1462af2c7828c6e8c1da3177b106d2e31fb671c17890e02247eb9e9"
 
 [[package]]
 name = "koruma-derive"
-version = "0.16.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6a292746fd45764df8f6d5bb6996362d4f2e15a8ad020319ad1ed1f7cde416c"
+checksum = "67fa40b65b3caf70738b44fe5c9d126544a80934c63c4171214417208e5fe803"
 dependencies = [
  "heck 0.5.0",
  "koruma-derive-core",
@@ -5693,9 +5693,9 @@ dependencies = [
 
 [[package]]
 name = "koruma-derive-core"
-version = "0.16.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fea646e393d47ad0e1b41280661ceca9e249af33f9e64254fa4216c910481df9"
+checksum = "fb3704a74e42c6ef6c780cf6698d72be0add38af52365a0542aa50b89957d957"
 dependencies = [
  "attribute-dsl",
  "heck 0.5.0",
@@ -8327,9 +8327,9 @@ dependencies = [
 
 [[package]]
 name = "rmcp"
-version = "3.17.0"
+version = "3.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c873a454021a27fbfcb2f04c63f8d1fae9998d3f0b3eff277795ed78794ffcf"
+checksum = "1926ae6175835d2965f93664808b54539fee7e5a9a788369c3d23e7424627739"
 dependencies = [
  "futures",
  "indexmap",
@@ -9131,7 +9131,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 [[package]]
 name = "stayhydated-dioxus"
 version = "0.4.0"
-source = "git+https://github.com/stayhydated/shared?rev=57b5f675f5bea930e0583c14f6cb0c222d57c887#57b5f675f5bea930e0583c14f6cb0c222d57c887"
+source = "git+https://github.com/stayhydated/shared?rev=46cebf655dca7e61e386fecf266c5abe4a356efb#46cebf655dca7e61e386fecf266c5abe4a356efb"
 dependencies = [
  "bon",
  "dioxus",
@@ -9145,7 +9145,7 @@ dependencies = [
 [[package]]
 name = "stayhydated-dioxus-core"
 version = "0.4.0"
-source = "git+https://github.com/stayhydated/shared?rev=57b5f675f5bea930e0583c14f6cb0c222d57c887#57b5f675f5bea930e0583c14f6cb0c222d57c887"
+source = "git+https://github.com/stayhydated/shared?rev=46cebf655dca7e61e386fecf266c5abe4a356efb#46cebf655dca7e61e386fecf266c5abe4a356efb"
 dependencies = [
  "bytemuck",
  "derive_more",
@@ -9162,7 +9162,7 @@ dependencies = [
 [[package]]
 name = "stayhydated-site"
 version = "0.4.0"
-source = "git+https://github.com/stayhydated/shared?rev=57b5f675f5bea930e0583c14f6cb0c222d57c887#57b5f675f5bea930e0583c14f6cb0c222d57c887"
+source = "git+https://github.com/stayhydated/shared?rev=46cebf655dca7e61e386fecf266c5abe4a356efb#46cebf655dca7e61e386fecf266c5abe4a356efb"
 dependencies = [
  "dioxus",
  "stayhydated-site-data",
@@ -9171,7 +9171,7 @@ dependencies = [
 [[package]]
 name = "stayhydated-site-data"
 version = "0.4.0"
-source = "git+https://github.com/stayhydated/shared?rev=57b5f675f5bea930e0583c14f6cb0c222d57c887#57b5f675f5bea930e0583c14f6cb0c222d57c887"
+source = "git+https://github.com/stayhydated/shared?rev=46cebf655dca7e61e386fecf266c5abe4a356efb#46cebf655dca7e61e386fecf266c5abe4a356efb"
 dependencies = [
  "derive_more",
  "dioxus",
@@ -9181,7 +9181,7 @@ dependencies = [
 [[package]]
 name = "stayhydated-xtask"
 version = "0.4.0"
-source = "git+https://github.com/stayhydated/shared?rev=57b5f675f5bea930e0583c14f6cb0c222d57c887#57b5f675f5bea930e0583c14f6cb0c222d57c887"
+source = "git+https://github.com/stayhydated/shared?rev=46cebf655dca7e61e386fecf266c5abe4a356efb#46cebf655dca7e61e386fecf266c5abe4a356efb"
 dependencies = [
  "anyhow",
  "bon",
@@ -10561,7 +10561,7 @@ dependencies = [
 
 [[package]]
 name = "web"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "dioxus",
  "stayhydated-dioxus",
@@ -11544,7 +11544,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "anyhow",
  "clap",

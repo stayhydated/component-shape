@@ -17,36 +17,36 @@ license = "MIT OR Apache-2.0"
 publish = true
 repository = "https://github.com/stayhydated/component-shape"
 rust-version = "1.101"
-version = "0.8.0"
+version = "0.8.1"
 
 [workspace.dependencies]
 anyhow = "1.0.105"
-attribute-dsl = "0.5.0"
+attribute-dsl = "0.5.1"
 clap = "4.6.10"
-component-shape = { path = "crates/component-shape", version = "0.8.0" }
-component-shape-codegen = { path = "crates/component-shape-codegen", version = "0.8.0" }
-component-shape-gpui-macros = { path = "crates/component-shape-gpui-macros", version = "0.8.0" }
-component-shape-mcp-macros = { path = "crates/component-shape-mcp-macros", version = "0.8.0" }
+component-shape = { path = "crates/component-shape", version = "0.8.1" }
+component-shape-codegen = { path = "crates/component-shape-codegen", version = "0.8.1" }
+component-shape-gpui-macros = { path = "crates/component-shape-gpui-macros", version = "0.8.1" }
+component-shape-mcp-macros = { path = "crates/component-shape-mcp-macros", version = "0.8.1" }
 derive_more = "2.1.1"
 dioxus = { default-features = false, version = "0.7.10" }
 gpui-kit = "1.0.0"
 heck = "0.5.0"
 jiff = { features = [ "serde" ], version = "1.1.1" }
 jsonschema = { default-features = false, version = "0.68.0" }
-koruma = "0.16.0"
-koruma-collection = "0.16.0"
-koruma-core = { default-features = false, version = "0.16.0" }
+koruma = "0.16.1"
+koruma-collection = "0.16.1"
+koruma-core = { default-features = false, version = "0.16.1" }
 prettyplease = "0.3.2"
 proc-macro-crate = "3.5.0"
 proc-macro2 = "1.0.113"
 quote = "1.0.47"
-rmcp = { default-features = false, features = [ "server", "transport-io" ], version = "3.17.0" }
+rmcp = { default-features = false, features = [ "server", "transport-io" ], version = "3.17.1" }
 rust_decimal = "1.43.0"
 serde = "1.0.230"
 serde_json = "1.0.157"
-stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "57b5f675f5bea930e0583c14f6cb0c222d57c887" }
-stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "57b5f675f5bea930e0583c14f6cb0c222d57c887" }
-stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "57b5f675f5bea930e0583c14f6cb0c222d57c887" }
+stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "46cebf655dca7e61e386fecf266c5abe4a356efb" }
+stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "46cebf655dca7e61e386fecf266c5abe4a356efb" }
+stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "46cebf655dca7e61e386fecf266c5abe4a356efb" }
 strum = "0.28.0"
 syn = { default-features = false, version = "3.0.12" }
 thiserror = "2.0.21"
